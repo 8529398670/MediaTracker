@@ -81,6 +81,10 @@ class User:
     expires_at: datetime | None = None
     # KIND_PERSON or KIND_SERVICE.
     kind: str = KIND_PERSON
+    # A service account the owner lets make one-time login links for the
+    # owner (portal contract owner_sign_in, see app/models/portal.py). Only
+    # the owner turns it on or off. Older records have none: off.
+    signs_in_owner: bool = False
     # The optional PIN asked for when someone signs back in through an
     # invite link. It is not a password: nothing else checks it. See
     # app/models/pins.py.
@@ -146,6 +150,7 @@ class User:
             "disabled_at": to_iso(self.disabled_at),
             "expires_at": to_iso(self.expires_at),
             "kind": self.kind,
+            "signs_in_owner": self.signs_in_owner,
             "pin_hash": self.pin_hash,
             "username": self.username,
             "password_hash": self.password_hash,
@@ -172,6 +177,7 @@ class User:
             disabled_at=from_iso(record.get("disabled_at")),
             expires_at=from_iso(record.get("expires_at")),
             kind=record.get("kind") or KIND_PERSON,
+            signs_in_owner=record.get("signs_in_owner", False),
             pin_hash=record.get("pin_hash", ""),
             username=record.get("username", ""),
             password_hash=record.get("password_hash", ""),
