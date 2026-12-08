@@ -154,6 +154,7 @@ const Api = {
   setUserShowing( userId , allowed , defaultSubject , locked ) {
     return this.post( "/api/admin/users/" + userId + "/showing" , { can_show_others: allowed , default_subject: defaultSubject , showing_locked: Boolean( locked ) } );
   },
+  setUserExpiry( userId , expiresAt ) { return this.post( "/api/admin/users/" + userId + "/expiry" , { expires_at: expiresAt } ); },
   reissueLogin( userId , options ) { return this.post( "/api/admin/users/" + userId + "/reissue-login" , options ); },
   cancelLoginLink( userId )    { return this.post( "/api/admin/users/" + userId + "/cancel-login-link" ); },
   setDisabled( userId , flag ) { return this.post( "/api/admin/users/" + userId + "/disabled" , { disabled: flag } ); },

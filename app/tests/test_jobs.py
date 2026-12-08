@@ -73,6 +73,15 @@ class ScheduleTest(JobsTestCase):
         await self.run_due(registry, T0 + HOUR)
         self.assertEqual(self.calls, ["a", "a"])
 
+    async def test_a_start_in_the_future_counts_as_due(self) -> None:
+        """The clock moved back after the job started: it must not sit idle
+        until the clock catches up."""
+        registry = self.registry()
+        registry.register("a", 3600, self.counted("a"))
+        await self.run_due(registry, T0)
+        await self.run_due(registry, T0 - timedelta(minutes=5))
+        self.assertEqual(self.calls, ["a", "a"])
+
     async def test_due_time_survives_a_reopen(self) -> None:
         """The bug this replaces: a server restarted more often than hourly
         never ran its housekeeping, because each start slept an hour first."""
@@ -297,11 +306,15 @@ class HousekeepingTest(unittest.TestCase):
             note, error = housekeeping.purge(self.store)
         self.assertIn("api keys: keys broke", error)
         self.assertIn("login tokens: tokens broke", error)
-        self.assertIn("1 sessions", note)
+        self.assertIn("removed 1 sessions", note)
         self.assertIsNone(self.store.get(db.BUCKET_SESSIONS, session_id))
 
     def test_a_clean_purge_says_so(self) -> None:
-        self.assertEqual(housekeeping.purge(self.store), ("nothing to remove", ""))
+        parts = ["expired 0 accounts", "removed 0 sessions", "0 login links"]
+        parts.append("0 keys")
+        parts.append("0 invite links")
+        parts.append("0 challenges")
+        self.assertEqual(housekeeping.purge(self.store), (", ".join(parts), ""))
 
 
     def test_prune_logs_exists_only_with_the_log(self) -> None:
