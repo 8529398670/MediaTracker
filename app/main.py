@@ -21,7 +21,7 @@ from starlette.middleware import Middleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
-from app.core import assets, bootstrap, config, config_live, db, graceful, housekeeping, jobs, language, live_reload, logs, server_lock
+from app.core import assets, bootstrap, config, config_live, db, graceful, housekeeping, instances, jobs, language, live_reload, logs, server_lock
 from app.core import sse
 from app.core.maintenance import Maintenance
 from app.core.middleware import EXCEPTION_HANDLERS, AppVersion, NoStore, RateLimit, SecurityHeaders
@@ -32,7 +32,7 @@ from app.core.static_files import StaticServer
 from app.discover import catalogue, certs
 from app.jobs import runner as media_jobs
 from app.jobs import scheduler
-from app.models import playlists, sources, suggestions, titles, types, views
+from app.models import media_ready, playlists, sources, suggestions, titles, views
 from app.providers import compat, net
 from app.reference import images, imdb, imdb_genres
 from app.reference import paths as reference_paths
@@ -59,6 +59,15 @@ def purge_media(store: db.Store, settings: config_live.Holder) -> tuple[str, str
     return note, ""
 
 
+def _publish_from_thread(loop: asyncio.AbstractEventLoop, hubs: sse.Hubs, scope: str) -> None:
+    """Hubs.publish from the log's writer thread. A loop already closed means
+    the server is on its way out, and nobody is listening."""
+    try:
+        loop.call_soon_threadsafe(hubs.publish, scope, sse.CHANGED)
+    except RuntimeError:
+        pass
+
+
 async def config_watch(settings: config_live.Holder) -> None:
     """Apply edits to config.yaml made by hand, or by `config set`, while the
     server runs. See config_live.Holder.poll."""
@@ -70,10 +79,21 @@ async def config_watch(settings: config_live.Holder) -> None:
             print(f"[config] check failed: {error}", flush=True)
 
 
-def prepare_media(store: db.Store, cfg: config.Config) -> None:
+def prepare_media(manager: instances.Manager, cfg: config.Config) -> None:
+    """The media side, before the first request. The reference data (IMDb
+    tables, the Discover catalogue, the poster cache) is public and shared
+    by every instance, in <app dir>/shared; each active instance's own
+    database gets its startup repairs (app/models/media_ready.py)."""
     net.configure(cfg.providers.network, cfg.providers.user_agent, cfg.providers.timeout_seconds)
     compat.configure(cfg.providers.tmdb_api_key, cfg.providers.omdb_api_key, cfg.providers.network)
-    where = reference_paths.configure(cfg.storage_dir)
+    where = reference_paths.Paths(reference_paths.shared_dir(cfg.app_dir))
+    # A server from before instances kept its reference data in storage/,
+    # which the move into instances carried into the first instance.
+    legacy_iid, _on = manager.legacy()
+    for old_root in ([instances.storage_dir(cfg.app_dir, legacy_iid)] if legacy_iid else []) + [cfg.storage_dir]:
+        for moved in reference_paths.adopt(where, old_root):
+            print(f"[media] moved shared reference data: {moved}", flush=True)
+    where = reference_paths.configure(where.root)
     imdb.configure(where.imdb)
     imdb_genres.configure(where.imdb)
     images.CACHE.configure(where.images, cfg.images.cache_mb, cfg.images.allow_hosts)
@@ -81,15 +101,14 @@ def prepare_media(store: db.Store, cfg: config.Config) -> None:
     certs.configure(where.certs)
     certs.STORE.load()
     catalogue.catalogue()
-    types.ensure_builtin(store)
-    playlists.migrate_queue_order(store)
-    titles.refold_genres(store)
-    scheduler.prepare(store, cfg)
+    for iid, error in manager.each(lambda _instance, store: media_ready.prepare(store)).items():
+        print(f"[media] could not prepare instance {iid}: {type(error).__name__}: {error}", flush=True)
+    scheduler.prepare(manager, cfg)
 
 
 def build_app(
     settings: config_live.Holder,
-    store: db.Store,
+    manager: instances.Manager,
     lang: language.Language,
     static_server: StaticServer,
     version: str = "dev",
@@ -102,6 +121,9 @@ def build_app(
     # The activity log writes from its own thread; closing it, last, lets the
     # final requests make it to disk.
     logger = logs.Logger(cfg.logs, cfg.secret_key, cfg.encrypt_at_rest)
+    # Each instance's activity log is its own, under its own directory and
+    # root key (spec INST-29); this one is the control log.
+    logger.scoped(logs.instance_scopes(manager, cfg.secret_key))
 
     # A change to config.yaml reaches the activity log's own settings, and is
     # reported on stdout and in the log itself.
@@ -113,15 +135,20 @@ def build_app(
 
     settings.report = report
 
-    registry = jobs.Registry(store, logger)
-    housekeeping.register(registry, store, settings, logger)
-    registry.register("purge-media", housekeeping.HOUR_SECONDS, lambda: purge_media(store, settings))
-    log_hub = sse.Hub()
+    # Job records live in control.db; the jobs themselves run in every
+    # database (housekeeping.per_scope).
+    registry = jobs.Registry(manager.control, logger)
+    housekeeping.register(registry, manager, settings, logger)
+    # MediaTracker's own purge runs the same way: once in each database, so
+    # one instance failing does not stop the others.
+    registry.register("purge-media", housekeeping.HOUR_SECONDS, housekeeping.per_scope(manager, lambda store: purge_media(store, settings)))
+    # One live-tail hub per scope, so a page hears only its own log.
+    log_hubs = sse.Hubs()
 
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
         loop = asyncio.get_running_loop()
-        logger.on_flushed = lambda: sse.publish_from_thread(loop, log_hub, sse.CHANGED)
+        logger.on_flushed = lambda scope: _publish_from_thread(loop, log_hubs, scope)
         logger.start()
         logger.system(logs.LEVEL_INFO, "server started", {"version": version})
         if cfg.secret_migrated:
@@ -131,8 +158,8 @@ def build_app(
         # The media side: reference data read before the first request (so
         # the first library load already has IMDb scores), then the job
         # scheduler that keeps it fresh.
-        await run_in_threadpool(prepare_media, store, cfg)
-        media_task = asyncio.create_task(scheduler.loop(store, cfg))
+        await run_in_threadpool(prepare_media, manager, cfg)
+        media_task = asyncio.create_task(scheduler.loop(manager, cfg))
         try:
             yield
         finally:
@@ -143,7 +170,7 @@ def build_app(
             # on_stop). Jobs next, since they write to the log; the log last.
             watcher.cancel()
             await registry.stop()
-            log_hub.close()
+            log_hubs.close()
             logger.on_flushed = None
             logger.system(logs.LEVEL_INFO, "server stopped")
             await run_in_threadpool(logger.close)
@@ -171,19 +198,21 @@ def build_app(
             Middleware(SecurityHeaders, settings=settings),
             Middleware(RequestBodyLimitMiddleware, max_body_size=cfg.body_limit_bytes),
             Middleware(RateLimit, settings=settings, logger=logger),
-            Middleware(LoadActor, store=store, settings=settings),
+            Middleware(LoadActor, manager=manager, settings=settings),
             Middleware(RequestLog, settings=settings, logger=logger),
-            Middleware(Maintenance, store=store, settings=settings),
+            Middleware(Maintenance, settings=settings),
             Middleware(ViewOnly),
         ],
         exception_handlers=EXCEPTION_HANDLERS,
         lifespan=lifespan,
     )
     app.state.settings = settings
-    app.state.store = store
+    # control.db and every instance. There is no app.state.store: a request
+    # reads the one database its credential names (get_store, spec INST-7).
+    app.state.instances = manager
     app.state.logs = logger
     app.state.jobs = registry
-    app.state.log_hub = log_hub
+    app.state.log_hubs = log_hubs
     app.state.language = lang
     # Reported to MCP clients as serverInfo.version.
     app.state.version = version
@@ -207,16 +236,19 @@ def serve(version: str) -> None:
     # inside the config or state directory. See app/core/assets.py.
     assets.check_static_dir(cfg.static_dir, cfg.config_file.parent, cfg.app_dir, cfg.secret_file, cfg.database_path)
     bundle = assets.resolve(cfg.static_dir, cfg.language_file)
-    store = db.open_store(cfg.database_path, cfg.secret_key, cfg.encrypt_at_rest)
+    # control.db and every instance's database (spec INST-1, INST-3). A
+    # server from before instances is moved into one here, before serving
+    # (INST-40).
+    manager = instances.Manager.open(cfg)
     lang = language.parse(bundle.language_yaml)
     static_server = StaticServer(bundle.static_dir)
 
-    bootstrap.ensure_first_admin(store, cfg, "Admin")
+    bootstrap.ensure_first_admin(manager, cfg, "Owner")
 
     # Tell open pages about a change to the frontend (server.live_reload).
     # See app/core/live_reload.py.
     reload_watcher = live_reload.Watcher(bundle.static_dir) if cfg.live_reloads(version) else None
-    app = build_app(config_live.Holder(cfg), store, lang, static_server, version, reload_watcher)
+    app = build_app(config_live.Holder(cfg), manager, lang, static_server, version, reload_watcher)
 
     print(f"[start] {cfg.project_name} {version} listening on {cfg.listen_address} (secure cookies: {cfg.secure_cookies})")
     print(f"[url]    {cfg.url}  (from {cfg.url_source})")
@@ -245,31 +277,35 @@ def serve(version: str) -> None:
     def stop_waiting() -> None:
         """Before uvicorn waits for connections: it would otherwise wait the
         full 10 seconds for a request that is never going to finish."""
-        app.state.log_hub.close()
+        app.state.log_hubs.close()
         if reload_watcher is not None:
             reload_watcher.close()
 
-    graceful.run(
-        app,
-        on_stop=stop_waiting,
-        host=cfg.host,
-        port=cfg.port,
-        # An empty Server header keeps the response from advertising which
-        # server and version is running -- free reconnaissance otherwise.
-        server_header=False,
-        # Proxy trust is server.trust_proxy, applied by the rate limiter's
-        # client_ip(); uvicorn's own X-Forwarded-For handling would be a
-        # second, differently configured answer to the same question.
-        proxy_headers=False,
-        # Idle keep-alive connections are dropped rather than held until the
-        # process runs out of sockets; in-flight requests get 10s to finish
-        # on shutdown so the database is never left mid-write.
-        timeout_keep_alive=75,
-        timeout_graceful_shutdown=10,
-        lifespan="on",
-        log_level="info",
-        # Every request is in the activity log already, and with logs.echo
-        # on, a one-line summary goes to stdout from there (with the real
-        # client address and who it was); uvicorn's own line would repeat it.
-        access_log=False,
-    )
+    try:
+        graceful.run(
+            app,
+            on_stop=stop_waiting,
+            host=cfg.host,
+            port=cfg.port,
+            # An empty Server header keeps the response from advertising which
+            # server and version is running -- free reconnaissance otherwise.
+            server_header=False,
+            # Proxy trust is server.trust_proxy, applied by the rate limiter's
+            # client_ip(); uvicorn's own X-Forwarded-For handling would be a
+            # second, differently configured answer to the same question.
+            proxy_headers=False,
+            # Idle keep-alive connections are dropped rather than held until the
+            # process runs out of sockets; in-flight requests get 10s to finish
+            # on shutdown so the database is never left mid-write.
+            timeout_keep_alive=75,
+            timeout_graceful_shutdown=10,
+            lifespan="on",
+            log_level="info",
+            # Every request is in the activity log already, and with logs.echo
+            # on, a one-line summary goes to stdout from there (with the real
+            # client address and who it was); uvicorn's own line would repeat it.
+            access_log=False,
+        )
+    finally:
+        # Instance databases still borrowed are let go as they are given back.
+        manager.close()

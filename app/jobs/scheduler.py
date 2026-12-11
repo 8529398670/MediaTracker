@@ -4,14 +4,16 @@ Wikipedia harvest, age ratings) is started by an admin from the Jobs screen
 or by a title being added.
 
 The scheduler only decides *when*; each job decides *whether* (Job.due), so
-the schedule lives next to the work it schedules.
+the schedule lives next to the work it schedules. Container-wide jobs are
+checked once; an instance job once for each active instance, as that
+instance's own job (runner.for_instance).
 """
 from __future__ import annotations
 
 import asyncio
 
 from app.core.config import Config
-from app.core.db import Store
+from app.core.instances import Manager
 from app.jobs import runner
 
 CHECK_SECONDS = 60
@@ -20,22 +22,29 @@ CHECK_SECONDS = 60
 FIRST_DELAY_SECONDS = 60
 
 
-def prepare(store: Store, cfg: Config) -> None:
-    """Hand every job the store and config, once, at startup. Importing the
-    job modules is what registers them."""
+def prepare(manager: Manager, cfg: Config) -> None:
+    """Tell every job where the instances are and what the config says, once,
+    at startup. Importing the job modules is what registers them."""
     from app.jobs import appletv_job, enrich_job, harvest_job, imdb_genres_job, imdb_job  # noqa: F401
 
-    for job in runner.REGISTRY.values():
-        job.store = store  # type: ignore[attr-defined]
-        job.cfg = cfg  # type: ignore[attr-defined]
+    runner.configure(manager, cfg)
 
 
-async def loop(store: Store, cfg: Config) -> None:
+def candidates(manager: Manager) -> list[runner.Job]:
+    """Every job the scheduler may start now: the container-wide ones, and
+    each active instance's own."""
+    jobs: list[runner.Job] = list(runner.REGISTRY.values())
+    for instance in manager.active():
+        jobs.extend(runner.instance_jobs(instance.iid))
+    return jobs
+
+
+async def loop(manager: Manager, cfg: Config) -> None:
     if not cfg.providers.network:
         return
     await asyncio.sleep(FIRST_DELAY_SECONDS)
     while True:
-        for job in list(runner.REGISTRY.values()):
+        for job in candidates(manager):
             try:
                 if not job.running and job.due():
                     job.start()

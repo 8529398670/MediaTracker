@@ -71,15 +71,20 @@ class OkReply(Reply, kw_only=True):
     ok: bool
 
 
+class UndismissReply(Reply, kw_only=True):
+    ok: bool
+    removed: Annotated[int, Meta(description="How many of the pairs were recorded, and are now forgotten.")]
+
+
 @route(
     "POST /api/dupes/undismiss", summary="Undo not duplicates",
     tag=TAG,
     description="Forget pairs that dismissing recorded.",
     mcp="undismiss_duplicates",
 )
-def undismiss(request: Request, body: Undismiss) -> OkReply:
-    merges.undismiss(get_store(request), [str(pair) for pair in body.pairs])
-    return OkReply(ok=True)
+def undismiss(request: Request, body: Undismiss) -> UndismissReply:
+    removed = merges.undismiss(get_store(request), [str(pair) for pair in body.pairs])
+    return UndismissReply(ok=True, removed=removed)
 
 
 class Merge(TitlePath, kw_only=True):

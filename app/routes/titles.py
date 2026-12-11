@@ -61,7 +61,7 @@ def add_title(store: Store, cfg: Config, actor_id: int, subject_id: int, raw: di
     if cfg.jobs.enrich_on_add:
         from app.jobs import enrich_job
 
-        enrich_job.queue_titles([record["id"]])
+        enrich_job.queue_titles(store, [record["id"]])
     return {"created": True, "title": record, "state": saved}
 
 

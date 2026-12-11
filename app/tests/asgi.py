@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from app.core import config, config_live, config_secret, db, language
+from app.core import config, config_live, config_secret, instances, language
 from app.core.config import Config, ImagesSection, JobsSection, LibrarySection, ProvidersSection
 from app.core.static_files import StaticServer
 from app.main import build_app
@@ -59,19 +59,29 @@ def test_config(directory: Path) -> Config:
 
 
 class Client:
+    """The app over one instance, "Test", made the way the server makes one
+    (instances.Manager.create), with its owner seat. self.store is that
+    instance's database: what a test seeds there, the routes read, because
+    a key issued from it is scoped to it."""
+
     def __init__(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
         root = Path(self.directory.name)
         self.cfg = test_config(root)
-        self.store = db.open_store(self.cfg.database_path, self.cfg.secret_key, False)
+        self.manager = instances.Manager.open(self.cfg)
+        self.instance = self.manager.create("Test")
+        self.iid = self.instance.iid
+        self.store, self._release = self.manager.acquire(self.iid)
         types.ensure_builtin(self.store)
-        # The poster cache is module-wide: point it at this test's own storage,
-        # not wherever an earlier test's server left it.
-        images.CACHE.configure(reference_paths.configure(self.cfg.storage_dir).images, self.cfg.images.cache_mb, self.cfg.images.allow_hosts)
+        # The poster cache is module-wide: point it at this test's own shared
+        # directory, not wherever an earlier test's server left it.
+        images.CACHE.configure(reference_paths.configure(reference_paths.shared_dir(self.cfg.app_dir)).images, self.cfg.images.cache_mb, self.cfg.images.allow_hosts)
         lang = language.parse((CODE_ROOT / "config" / "language.yaml").read_bytes())
-        self.app = build_app(config_live.Holder(self.cfg), self.store, lang, StaticServer(CODE_ROOT / "static"))
+        self.app = build_app(config_live.Holder(self.cfg), self.manager, lang, StaticServer(CODE_ROOT / "static"))
 
     def close(self) -> None:
+        self._release()
+        self.manager.close()
         self.directory.cleanup()
 
     def request(self, method: str, path: str, key: str = "", body: Any = None) -> tuple[int, Any]:

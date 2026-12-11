@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.db import BUCKET_TITLES, BUCKET_TYPES, BUCKET_USER_STATE, Store
-from app.models import revision
+from app.models import media_ready, revision
 
 
 @dataclass
@@ -66,7 +66,10 @@ def build(store: Store) -> Snapshot:
 
 
 def get(store: Store) -> Snapshot:
-    """The current snapshot, rebuilt if anything was written since."""
+    """The current snapshot, rebuilt if anything was written since.
+    Snapshots are kept per database file, and each instance has its own, so
+    one instance's library is never answered from another's."""
+    media_ready.ensure(store)
     rev = revision.current(store)
     cache_key = str(store.path)
     snapshot = _snapshots.get(cache_key)

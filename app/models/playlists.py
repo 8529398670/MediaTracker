@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.core.db import BUCKET_META, BUCKET_PLAYLISTS, BUCKET_USER_STATE, Store, Transaction
+from app.core.db import BUCKET_META, BUCKET_PLAYLISTS, BUCKET_TITLES, BUCKET_USER_STATE, Store, Transaction
 from app.media import normalize
 from app.media.normalize import text
 from app.models import deleted_long_ago, mark_deleted, to_iso, unmark_deleted, utc_now
@@ -89,7 +89,11 @@ def put_named_tx(tx: Transaction, owner_id: int, name: str, items: list[str]) ->
 def create_playlist(store: Store, owner_id: int, name: object, items: object = None) -> Playlist:
     cleaned = clean_name(name)
     with store.transaction() as tx:
-        return create_tx(tx, owner_id, cleaned, clean_ids(items))
+        wanted = clean_ids(items)
+        for ident in wanted:
+            if tx.get(BUCKET_TITLES, ident) is None:
+                raise NotFoundError("title")
+        return create_tx(tx, owner_id, cleaned, wanted)
 
 
 def _owned(tx: Transaction, playlist_id: int, owner_id: int, live: bool = True) -> Playlist:
@@ -153,6 +157,12 @@ def _change_items(store: Store, owner_id: int, playlist_id: int, change: Any) ->
             return record, before
         if len(after) > MAX_ITEMS:
             raise ValueError("that playlist is full")
+        # Only titles in this library go in: an id from nowhere would sit in
+        # the playlist pointing at nothing.
+        known = set(before)
+        for ident in after:
+            if ident not in known and tx.get(BUCKET_TITLES, ident) is None:
+                raise NotFoundError("title")
         record["items"] = after
         return _save(tx, record), before
 

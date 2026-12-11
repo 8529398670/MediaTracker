@@ -2,7 +2,12 @@
 why posters are appearing); only an admin can start or stop one. That is a
 deliberate exception to "features are for everyone": each of these jobs can
 make thousands of outbound calls, and that is a decision about the server,
-not about one person's list."""
+not about one person's list.
+
+A request sees the container-wide jobs (reference data, shared by every
+instance) and its own instance's jobs, never another instance's
+(runner.statuses). These routes read app data, so control scope never
+reaches them (security.control_allowed)."""
 from __future__ import annotations
 
 from typing import Annotated, Any
@@ -14,6 +19,7 @@ from app.apidocs import ADMIN, PATH, Reply, route
 from app.apidocs import Request as RequestType
 from app.jobs import runner
 from app.reference.images import CACHE
+from app.core.security import scope_from
 from app.routes.helpers import Refused, get_config
 
 TAG = "Jobs"
@@ -33,7 +39,7 @@ class Jobs(Reply, kw_only=True):
     mcp="jobs_status", read_only=True,
 )
 def list_jobs(request: Request) -> Jobs:
-    return Jobs(jobs=runner.statuses(), images=CACHE.stats(), network=get_config(request).providers.network)
+    return Jobs(jobs=runner.statuses(scope_from(request) or ""), images=CACHE.stats(), network=get_config(request).providers.network)
 
 
 class JobPath(RequestType, kw_only=True):
@@ -57,7 +63,7 @@ class JobStarted(Reply, kw_only=True):
     mcp="admin_start_job",
 )
 def start_job(request: Request, body: StartJob) -> JobStarted:
-    job = runner.REGISTRY.get(body.name)
+    job = runner.get(scope_from(request) or "", body.name)
     if job is None or not job.manual:
         raise Refused(404, "no such job")
     if not get_config(request).providers.network:
@@ -80,7 +86,7 @@ class JobReply(Reply, kw_only=True):
     mcp="admin_stop_job",
 )
 def stop_job(request: Request, body: JobPath) -> JobReply:
-    job = runner.REGISTRY.get(body.name)
+    job = runner.get(scope_from(request) or "", body.name)
     if job is None:
         raise Refused(404, "no such job")
     job.stop()

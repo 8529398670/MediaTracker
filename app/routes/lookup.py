@@ -18,7 +18,7 @@ from app.apidocs import Reply, route
 from app.apidocs import Request as RequestType
 from app.core.config import Config
 from app.core.db import Store
-from app.core.security import actor_from
+from app.core.security import actor_from, scope_from
 from app.mcp.registry import Call
 from app.models import library_cache, titles
 from app.models.revision import NotFoundError
@@ -95,8 +95,10 @@ def resolve_lines(request: Request, body: Resolve) -> Resolved:
     if not cfg.providers.network:
         raise Refused(503, "lookups_off")
     gate = limiter(cfg.providers.lookups_per_minute)
-    actor_id = actor_from(request).user.id
-    if not all(gate.allow(f"user:{actor_id}") for _line in lines):
+    # Account ids are per instance, so the budget is keyed by both: user 2
+    # of one instance never spends user 2 of another's.
+    who = f"{scope_from(request)}:{actor_from(request).user.id}"
+    if not all(gate.allow(who) for _line in lines):
         raise Refused(429, "lookup_rate_limited")
     store = get_store(request)
     return Resolved(results=[resolve_line(store, line, body.kind or "any") for line in lines])

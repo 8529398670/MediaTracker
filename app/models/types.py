@@ -48,6 +48,9 @@ def ensure_builtin(store: Store) -> None:
 
 
 def list_types(store: Store) -> list[dict[str, Any]]:
+    from app.models import media_ready
+
+    media_ready.ensure(store)
     rows = [record for _key, record in store.all(BUCKET_TYPES) if record.get("deleted_at") is None]
     return sorted(rows, key=lambda record: (record.get("position", 0), record["id"]))
 

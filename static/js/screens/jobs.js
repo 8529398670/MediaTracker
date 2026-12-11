@@ -55,7 +55,7 @@ const JobsScreen = {
   },
 
   controls( job ) {
-    if ( this.me.role !== "admin" || !job.manual ) return Dom.el( "span" );
+    if ( !App.isAdmin( this.me ) || !job.manual ) return Dom.el( "span" );
     if ( job.running ) {
       return Dom.el( "button" , { class: "btn btn-sm btn-outline-danger" , text: I18n.get( "jobs.stop" ) , attrs: { type: "button" } , on: { click: () => this.act( job.name , "stop" ) } } );
     }

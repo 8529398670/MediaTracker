@@ -142,7 +142,12 @@ def dismiss(store: Store, ids: list[str], actor_id: int | None) -> list[str]:
     return written
 
 
-def undismiss(store: Store, pairs: list[str]) -> None:
+def undismiss(store: Store, pairs: list[str]) -> int:
+    """Forget dismissed pairs. Returns how many were recorded."""
+    removed = 0
     with store.transaction() as tx:
         for pair in pairs:
-            tx.delete(BUCKET_DUPE_DISMISSALS, pair)
+            if tx.get(BUCKET_DUPE_DISMISSALS, pair) is not None:
+                tx.delete(BUCKET_DUPE_DISMISSALS, pair)
+                removed += 1
+    return removed

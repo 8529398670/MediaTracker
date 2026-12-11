@@ -26,10 +26,29 @@ The import does four things:
 
 - It recreates every old account by name. halo becomes the owner and admin; the rest are users.
 - The old shared status, rating and heart become halo's own, and the old queue order becomes halo's "Up next" playlist.
-- It copies the Discover catalogue, the age ratings, the IMDb table and the poster cache into `<app dir>/storage/`.
+- It copies the Discover catalogue, the age ratings, the IMDb table and the poster cache into `<app dir>/shared/`.
 - It prints a fresh login link for each person.
 
+The library goes into an instance (see below). With one instance, no flag is needed; with several, add `--instance <id>` (`manage list-instances` shows the ids). Who became whom is kept in that instance's `storage/legacy/`.
+
 Running it again changes nothing. Links expire after `auth.login_token_ttl_seconds`, but the Users screen can issue new ones at any time.
+
+## Where the data lives
+
+One server can host several instances, each a separate family with its own accounts and library (the owner manages them on the Instances screen). Under the app dir (`~/.config/media-tracker/`, or `docker.data_dir` in Docker):
+
+| Path | What it holds |
+|---|---|
+| `control.db` | The owner's own account, the list of instances, ProjectPortal's control key |
+| `instances/<id>/app.db` | One instance's accounts, titles, lists and settings |
+| `instances/<id>/storage/` | That instance's own files (the legacy import's report) |
+| `instances/<id>/logs/` | That instance's activity log |
+| `shared/` | Public reference data every instance reads: the Discover catalogue, age ratings, IMDb tables and the poster cache. Rebuildable from the web, so `manage backup` leaves it out |
+| `logs/` | The owner's (control) activity log |
+
+A server from before instances moves its `app.db` and `storage/` into the first instance on its first start, and keeps the old database as `app.db.before-instances-<time>`. It then moves the reference data out of that instance into `shared/`. Back up the whole app dir before that first start; `scripts/run.sh manage migrate-instances --dry-run` (server stopped) shows the plan.
+
+The background jobs follow the same split: the IMDb, catalogue and age-rating jobs keep `shared/` fresh for everyone; filling in titles and Apple TV links run per instance, and the Jobs screen shows only the caller's own.
 
 ## Settings worth knowing
 

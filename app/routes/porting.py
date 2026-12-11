@@ -78,7 +78,7 @@ def import_rows(store: Store, cfg: Config, actor_id: int, subject_id: int, rows:
     if created and cfg.jobs.enrich_on_add:
         from app.jobs import enrich_job
 
-        enrich_job.queue_titles(created)
+        enrich_job.queue_titles(store, created)
     return {"batch_id": batch_id, "created": len(created), "skipped": skipped}
 
 

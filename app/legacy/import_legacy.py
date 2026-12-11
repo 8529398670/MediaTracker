@@ -249,9 +249,12 @@ def import_legacy(store: Store, paths: Paths, old_dir: Path, force: bool = False
 
     if copy_files:
         report.files = copy_reference(old_dir, paths)
-    paths.legacy.mkdir(parents=True, exist_ok=True)
-    (paths.legacy / "user_map.json").write_text(json.dumps(user_map, indent=1), encoding="utf-8")
-    (paths.legacy / "import_report.json").write_text(json.dumps(report.to_dict(), indent=1), encoding="utf-8")
+    # Who became whom is this instance's own record, so it stays in the
+    # instance's storage, not beside the shared reference data.
+    legacy = store.storage_dir / "legacy"
+    legacy.mkdir(mode=0o700, parents=True, exist_ok=True)
+    (legacy / "user_map.json").write_text(json.dumps(user_map, indent=1), encoding="utf-8")
+    (legacy / "import_report.json").write_text(json.dumps(report.to_dict(), indent=1), encoding="utf-8")
     return report, user_map
 
 
