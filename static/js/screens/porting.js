@@ -31,7 +31,7 @@ const PortingScreen = {
   // A big JSON export is split into pieces the server will take (its body
   // limit is 1 MiB) and read piece by piece.
   async parse( text ) {
-    if ( !text.trim() ) return;
+    if ( Acting.readOnly() || !text.trim() ) return;
     this.rows = [];
     try {
       const pieces = this.pieces( text );
@@ -79,7 +79,7 @@ const PortingScreen = {
   },
 
   async run() {
-    if ( !this.rows.length ) return;
+    if ( Acting.readOnly() || !this.rows.length ) return;
     const skip = Dom.get( "import-skip" ).checked;
     const button = Dom.get( "import-go" );
     button.disabled = true;

@@ -371,6 +371,8 @@ const LibraryScreen = {
   // -- selecting several ------------------------------------------------------
 
   setSelecting( on ) {
+    // Selecting only feeds the bulk bar, which writes: not read-only.
+    if ( on && Acting.readOnly() ) return;
     this.selecting = on;
     if ( !on ) this.selected.clear();
     Dom.get( "select-button" ).classList.toggle( "active" , on );
@@ -411,7 +413,7 @@ const LibraryScreen = {
     } else if ( event.key === "f" ) {
       bootstrap.Offcanvas.getOrCreateInstance( Dom.get( "filter-sheet" ) ).show();
     } else if ( event.key === "s" ) {
-      this.setSelecting( !this.selecting );
+      if ( !Acting.readOnly() ) this.setSelecting( !this.selecting );
     } else if ( event.key === "Escape" && this.selecting ) {
       this.setSelecting( false );
     }

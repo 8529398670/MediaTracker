@@ -46,10 +46,10 @@
       <div id="app-nav" class="d-flex align-items-center gap-2" hidden>
         <!-- Undo and redo of the last thing done on the page, the same steps
              as Ctrl+Z / Ctrl+Shift+Z. See Undo.bindButtons. -->
-        <button id="undo-button" class="btn btn-link app-icon-button" type="button" disabled>
+        <button id="undo-button" class="btn btn-link app-icon-button" type="button" disabled data-write>
           <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
         </button>
-        <button id="redo-button" class="btn btn-link app-icon-button" type="button" disabled>
+        <button id="redo-button" class="btn btn-link app-icon-button" type="button" disabled data-write>
           <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
         </button>
       </div>
@@ -74,7 +74,7 @@
         <nav id="sidebar-nav" class="nav nav-pills flex-column w-100 gap-1" data-i18n-attr="aria-label:nav.sidebar_label">
           <!-- The library, one entry per type with how many are on your Up
                next list; filled in by LibraryNav (screens/library.js). -->
-          <a class="nav-link nav-link-add" href="#add" data-nav="add"><i class="bi bi-plus-circle-fill" aria-hidden="true"></i><span data-i18n="nav.add"></span></a>
+          <a class="nav-link nav-link-add" href="#add" data-nav="add" data-write><i class="bi bi-plus-circle-fill" aria-hidden="true"></i><span data-i18n="nav.add"></span></a>
           <a class="nav-link" href="#discover" data-nav="discover"><i class="bi bi-compass" aria-hidden="true"></i><span data-i18n="nav.discover"></span></a>
           <a class="nav-link" href="#suggestions" data-nav="suggestions"><i class="bi bi-lightbulb" aria-hidden="true"></i><span data-i18n="nav.suggestions"></span></a>
           <a class="nav-link" href="#playlists" data-nav="playlists"><i class="bi bi-collection-play" aria-hidden="true"></i><span data-i18n="nav.playlists"></span></a>
@@ -122,6 +122,14 @@
       <p id="view-only-banner" class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status" hidden>
         <span class="badge text-bg-secondary"><i class="bi bi-eye" aria-hidden="true"></i> <span data-i18n="app.view_only_badge"></span></span>
         <span data-i18n="app.view_only_body"></span>
+      </p>
+      <!-- Opened through a view link: App.showViewing shows this in place of the
+           banner above. Stop viewing signs the browser out. -->
+      <p id="viewing-banner" class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status" hidden>
+        <span class="badge text-bg-secondary"><i class="bi bi-eye" aria-hidden="true"></i> <span data-i18n="app.viewing_badge"></span></span>
+        <span id="viewing-text"></span>
+        <span id="viewing-label" class="text-body-secondary"></span>
+        <button id="viewing-stop-button" type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-i18n="app.viewing_stop_button"></button>
       </p>
       <p id="maintenance-banner" class="alert alert-warning" role="status" hidden></p>
       <!-- server.announcement, until dismissed. See App.showAnnouncement. -->
@@ -191,6 +199,17 @@
           <p data-i18n="login_confirm.body"></p>
           <p id="login-switch-warning" class="alert alert-warning" hidden></p>
           <button id="login-confirm-button" class="btn btn-primary" data-i18n="login_confirm.button"></button>
+        </div>
+      </section>
+
+      <!-- What a view link opens. Nothing is spent until the button is pressed
+           -- see renderViewConfirm in app.js. -->
+      <section id="view-confirm" class="card" hidden>
+        <div class="card-body">
+          <h2 class="h4 card-title" data-i18n="view_confirm.heading"></h2>
+          <p data-i18n="view_confirm.body"></p>
+          <p id="view-switch-warning" class="alert alert-warning" hidden></p>
+          <button id="view-confirm-button" class="btn btn-primary" data-i18n="view_confirm.button"></button>
         </div>
       </section>
 
@@ -278,11 +297,11 @@
                 <button class="btn btn-outline-secondary" type="button" data-layout="list" data-i18n-attr="title:customize.layout_list,aria-label:customize.layout_list"><i class="bi bi-view-list" aria-hidden="true"></i></button>
                 <button class="btn btn-outline-secondary" type="button" data-layout="compact" data-i18n-attr="title:customize.layout_compact,aria-label:customize.layout_compact"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
               </div>
-              <button id="select-button" class="btn btn-outline-secondary" type="button" aria-pressed="false">
+              <button id="select-button" class="btn btn-outline-secondary" type="button" aria-pressed="false" data-write>
                 <i class="bi bi-check2-square" aria-hidden="true"></i>
                 <span class="btn-label" data-i18n="bulk.select"></span>
               </button>
-              <button id="views-save" class="btn btn-outline-secondary" type="button">
+              <button id="views-save" class="btn btn-outline-secondary" type="button" data-write>
                 <i class="bi bi-bookmark-plus" aria-hidden="true"></i>
                 <span class="btn-label" data-i18n="views.save"></span>
               </button>
@@ -294,7 +313,7 @@
             <div id="library-chips" class="filter-chips" hidden></div>
           </div>
 
-          <div id="bulk-bar" class="bulk-bar card" hidden>
+          <div id="bulk-bar" class="bulk-bar card" hidden data-write>
             <div class="card-body d-flex flex-wrap align-items-center gap-2 py-2">
               <strong id="bulk-count"></strong>
               <button id="bulk-all" class="btn btn-sm btn-link" type="button" data-i18n="bulk.all"></button>
@@ -375,7 +394,7 @@
         </section>
 
         <!-- Adding titles: paste, look up, check, add. See screens/add.js. -->
-        <section class="view view-edge" data-view="add" id="add-panel" hidden>
+        <section class="view view-edge" data-view="add" id="add-panel" hidden data-write>
           <h2 class="view-title" data-i18n="add.heading"></h2>
           <p class="view-description" data-i18n="add.description"></p>
           <section class="card">
@@ -424,7 +443,7 @@
           <div id="suggestions-index">
             <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
               <h2 class="h4 mb-0 me-auto" data-i18n="suggestion.heading"></h2>
-              <button id="suggestions-new" class="btn btn-primary" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="suggestion.new"></span></button>
+              <button id="suggestions-new" class="btn btn-primary" type="button" data-write><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="suggestion.new"></span></button>
             </div>
             <p class="text-body-secondary" data-i18n="suggestion.description"></p>
             <div id="suggestions-list" class="row row-cols-1 row-cols-lg-2 row-cols-xxl-3 g-2 playlists-list"></div>
@@ -443,8 +462,8 @@
                   <button id="suggestion-sort-button" class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"></button>
                   <div id="suggestion-sort-menu" class="dropdown-menu dropdown-menu-end sort-menu p-3"></div>
                 </div>
-                <button id="suggestion-rename" class="btn btn-sm btn-outline-secondary" type="button"><i class="bi bi-pencil" aria-hidden="true"></i> <span data-i18n="suggestion.rename"></span></button>
-                <button id="suggestion-delete" class="btn btn-sm btn-outline-danger" type="button"><i class="bi bi-trash3" aria-hidden="true"></i> <span data-i18n="suggestion.delete"></span></button>
+                <button id="suggestion-rename" class="btn btn-sm btn-outline-secondary" type="button" data-write><i class="bi bi-pencil" aria-hidden="true"></i> <span data-i18n="suggestion.rename"></span></button>
+                <button id="suggestion-delete" class="btn btn-sm btn-outline-danger" type="button" data-write><i class="bi bi-trash3" aria-hidden="true"></i> <span data-i18n="suggestion.delete"></span></button>
               </div>
             </div>
             <div id="suggestion-items" class="playlist-items"></div>
@@ -462,7 +481,7 @@
           <div id="playlists-index">
             <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
               <h2 class="h4 mb-0 me-auto" data-i18n="playlist.heading"></h2>
-              <button id="playlists-new" class="btn btn-primary" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="playlist.new"></span></button>
+              <button id="playlists-new" class="btn btn-primary" type="button" data-write><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="playlist.new"></span></button>
             </div>
             <p class="text-body-secondary" data-i18n="playlist.description"></p>
             <div id="playlists-list" class="row row-cols-1 row-cols-lg-2 row-cols-xxl-3 g-2 playlists-list"></div>
@@ -477,8 +496,8 @@
               <h2 id="playlist-heading" class="h4 mb-0"></h2>
               <span id="playlist-count" class="text-body-secondary me-auto"></span>
               <div id="playlist-tools" class="d-flex gap-2">
-                <button id="playlist-rename" class="btn btn-sm btn-outline-secondary" type="button"><i class="bi bi-pencil" aria-hidden="true"></i> <span data-i18n="playlist.rename"></span></button>
-                <button id="playlist-delete" class="btn btn-sm btn-outline-danger" type="button"><i class="bi bi-trash3" aria-hidden="true"></i> <span data-i18n="playlist.delete"></span></button>
+                <button id="playlist-rename" class="btn btn-sm btn-outline-secondary" type="button" data-write><i class="bi bi-pencil" aria-hidden="true"></i> <span data-i18n="playlist.rename"></span></button>
+                <button id="playlist-delete" class="btn btn-sm btn-outline-danger" type="button" data-write><i class="bi bi-trash3" aria-hidden="true"></i> <span data-i18n="playlist.delete"></span></button>
               </div>
             </div>
             <div id="playlist-items" class="playlist-items"></div>
@@ -503,7 +522,7 @@
         <!-- Import and export; see screens/porting.js. -->
         <section class="view" data-view="porting" id="porting-panel" hidden>
           <h2 class="view-title" data-i18n="nav.porting"></h2>
-          <section class="card">
+          <section class="card" data-write>
             <div class="card-body">
               <h3 class="card-title" data-i18n="porting.import_heading"></h3>
               <p class="text-body-secondary" data-i18n="porting.import_description"></p>
@@ -560,13 +579,13 @@
                   <tbody></tbody>
                 </table>
               </div>
-              <form id="type-form" class="row g-2 align-items-end" autocomplete="off">
+              <form id="type-form" class="row g-2 align-items-end" autocomplete="off" data-write>
                 <div class="col-md"><label for="type-label" class="form-label small" data-i18n="types.new_label"></label><input id="type-label" class="form-control" maxlength="40" required /></div>
                 <div class="col-md"><label for="type-icon" class="form-label small" data-i18n="types.icon"></label><input id="type-icon" class="form-control" maxlength="40" placeholder="collection" /></div>
                 <div class="col-md"><label for="type-lookup" class="form-label small" data-i18n="types.lookup"></label><select id="type-lookup" class="form-select"></select></div>
                 <div class="col-md-auto"><button class="btn btn-primary" type="submit" data-i18n="types.add"></button></div>
               </form>
-              <p class="small text-body-secondary mt-2 mb-0" data-i18n="types.icon_help"></p>
+              <p class="small text-body-secondary mt-2 mb-0" data-i18n="types.icon_help" data-write></p>
             </div>
           </section>
         </section>
@@ -623,7 +642,7 @@
                Any signed-in user may mint one; see Api.createMyLoginLink.
                A viewer may not, so the whole card is a write. The owner seat
                has none of its own, so app.js hides it there. -->
-          <section id="my-link-panel" class="card" data-write>
+          <section id="my-link-panel" class="card" data-write data-sign-in>
             <div class="card-body">
               <h3 class="card-title" data-i18n="account.device_heading"></h3>
               <p class="text-body-secondary" data-i18n="account.device_description"></p>
@@ -647,7 +666,7 @@
           </section>
 
           <!-- Only while the owner has auth.passwords on; see password.js. -->
-          <section class="card" id="password-panel" data-path="/account/password" data-write hidden>
+          <section class="card" id="password-panel" data-path="/account/password" data-write data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="password.heading"></h3>
               <p class="text-body-secondary" data-i18n="password.description"></p>
@@ -681,7 +700,7 @@
           </section>
 
           <!-- Only for non-admin accounts; see pin.js. -->
-          <section class="card" id="pin-panel" data-path="/account/pin" data-write hidden>
+          <section class="card" id="pin-panel" data-path="/account/pin" data-write data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="pin.heading"></h3>
               <p class="text-body-secondary" data-i18n="pin.description"></p>
@@ -701,7 +720,7 @@
           </section>
 
           <!-- Only while the owner has auth.two_factor on; see two_factor.js. -->
-          <section class="card" id="two-factor-panel" data-path="/account/two-factor" data-write hidden>
+          <section class="card" id="two-factor-panel" data-path="/account/two-factor" data-write data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="two_factor.heading"></h3>
               <p class="text-body-secondary" data-i18n="two_factor.description"></p>
@@ -746,7 +765,7 @@
           </section>
           <!-- The owner inside an instance has no two-factor of its own: this
                says where it is, on the owner's account on the Instances side. -->
-          <section class="card" id="two-factor-seat-panel" hidden>
+          <section class="card" id="two-factor-seat-panel" data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="two_factor.heading"></h3>
               <p class="text-body-secondary mb-0" data-i18n="two_factor.seat_note"></p>
@@ -758,7 +777,7 @@
             select is revealed only for an admin (see keys.js) because a key can
             never carry more permission than the account that owns it.
           -->
-          <section class="card" id="api-keys-panel" data-path="/account/api-keys" hidden>
+          <section class="card" id="api-keys-panel" data-path="/account/api-keys" data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="api_keys.heading"></h3>
               <p class="text-body-secondary" data-i18n="api_keys.description"></p>
@@ -881,7 +900,7 @@
             it. Nothing here the API keys card cannot do; it saves the reading.
             See mcp.js.
           -->
-          <section class="card" id="mcp-panel" hidden>
+          <section class="card" id="mcp-panel" data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="mcp.heading"></h3>
               <p class="text-body-secondary" data-i18n="mcp.description"></p>
@@ -947,10 +966,20 @@
             </div>
           </section>
 
+          <!-- Links that show this account read-only to whoever holds one, with no
+               sign-in; see view_links.js. A viewer makes none, and nobody
+               looking through a view link sees this. -->
+          <section id="view-links-card" class="card" data-write data-sign-in hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="view_links.heading"></h3>
+              <div id="view-links-body"></div>
+            </div>
+          </section>
+
           <!-- Every device with a live session on this account; see sessions.js.
                Folded away until opened, and remembered open or shut in this
                browser. It is only fetched while open. -->
-          <details class="card card-collapse" id="sessions-card">
+          <details class="card card-collapse" id="sessions-card" data-sign-in>
             <summary class="card-header">
               <h3 class="card-title" data-i18n="sessions.heading"></h3>
             </summary>
@@ -1209,6 +1238,28 @@
                   <tbody></tbody>
                 </table>
               </div>
+            </div>
+          </section>
+
+          <!-- One account's view links, from its View links button. See ViewLinks.showFor. -->
+          <section id="user-view-links" class="card" hidden>
+            <div class="card-body">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <h3 id="user-view-links-heading" class="card-title mb-0"></h3>
+                <button id="user-view-links-close" type="button" class="btn-close" data-i18n-attr="aria-label:nav.close"></button>
+              </div>
+              <div id="user-view-links-body" class="mt-2"></div>
+            </div>
+          </section>
+
+          <!-- One account's mirrors, from its Mirrors button. See Mirrors.showFor. -->
+          <section id="user-mirrors" class="card" hidden>
+            <div class="card-body">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <h3 id="user-mirrors-heading" class="card-title mb-0"></h3>
+                <button id="user-mirrors-close" type="button" class="btn-close" data-i18n-attr="aria-label:nav.close"></button>
+              </div>
+              <div id="user-mirrors-body" class="mt-2"></div>
             </div>
           </section>
         </section>
@@ -1624,13 +1675,13 @@
           </section>
         </div>
         <div class="modal-footer justify-content-between">
-          <div class="d-flex gap-2">
+          <div class="d-flex gap-2" data-write>
             <button id="editor-delete" class="btn btn-outline-danger" type="button"><i class="bi bi-trash3" aria-hidden="true"></i> <span data-i18n="editor.delete"></span></button>
             <button id="editor-enrich" class="btn btn-outline-secondary" type="button"><i class="bi bi-magic" aria-hidden="true"></i> <span data-i18n="editor.enrich"></span></button>
           </div>
           <div class="d-flex gap-2">
             <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal" data-i18n="editor.cancel"></button>
-            <button class="btn btn-primary" type="submit" data-i18n="editor.save"></button>
+            <button class="btn btn-primary" type="submit" data-i18n="editor.save" data-write></button>
           </div>
         </div>
       </form>
@@ -1692,6 +1743,8 @@
   <script src="/js/dom.js"></script>
   <script src="/js/qr.js"></script>
   <script src="/js/login_links.js"></script>
+  <script src="/js/view_links.js"></script>
+  <script src="/js/mirrors.js"></script>
   <script src="/js/i18n.js"></script>
   <script src="/js/undo.js"></script>
   <script src="/js/api.js"></script>
@@ -1749,6 +1802,7 @@
   <script src="/js/appearance.js"></script>
   <script src="/js/instances.js"></script>
   <script src="/js/fresh.js"></script>
+  <script src="/js/changes.js"></script>
   <script src="/js/live.js"></script>
   <script src="/js/app.js"></script>
 </body>

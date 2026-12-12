@@ -515,6 +515,8 @@ const DiscoverScreen = {
         else if ( film.url ) window.open( film.url , "_blank" , "noopener" );
         return;
       }
+      // Skip, Add and Seen it all write (verdicts, titles, state).
+      if ( Acting.readOnly() ) return;
       if ( action === "skip" ) {
         const next = film.verdict === "skip" ? null : "skip";
         const before = film.verdict || null;

@@ -16,7 +16,9 @@ const CardMenu = {
   NOT_IN_MENU: [ "rate" , "playlist" , "suggest" ],
 
   ids( card , details ) {
-    const ids = card.buttons.filter( ( id ) => this.NOT_IN_MENU.indexOf( id ) < 0 );
+    let ids = card.buttons.filter( ( id ) => this.NOT_IN_MENU.indexOf( id ) < 0 );
+    // Read-only: links and Details only.
+    if ( Acting.readOnly() ) ids = ids.filter( ( id ) => id === "edit" || ( Vocab.BUTTONS[ id ] && Vocab.BUTTONS[ id ].kind === "link" ) );
     if ( details && ids.indexOf( "edit" ) < 0 ) ids.push( "-" , "edit" );
     return ids;
   },
@@ -32,6 +34,7 @@ const CardMenu = {
   // A Discover film found from the library's search: Add to library first,
   // whatever the person chose for the Discover card, then the rest.
   discoverExtras() {
+    if ( Acting.readOnly() ) return this.discover();
     return [ "add" ].concat( this.discover().filter( ( id ) => id !== "add" ) );
   },
 
@@ -133,6 +136,7 @@ const CardMenu = {
   item( id , row , run ) {
     const def = Vocab.BUTTONS[ id ];
     if ( !def ) return null;
+    if ( Acting.readOnly() && id !== "edit" && def.kind !== "link" ) return null;
     const on = this.active( id , row );
     const children = [ Card.icon( on && def.activeIcon ? def.activeIcon : def.icon ) , Dom.el( "span" , { class: "flex-grow-1" , text: this.label( id , row ) } ) ];
     if ( on && !def.activeIcon ) children.push( Card.icon( "check2" ) );

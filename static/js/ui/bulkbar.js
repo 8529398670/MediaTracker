@@ -7,7 +7,7 @@
 const BulkBar = {
   render() {
     const bar = Dom.get( "bulk-bar" );
-    const on = LibraryScreen.selecting;
+    const on = LibraryScreen.selecting && !Acting.readOnly();
     Dom.show( bar , on );
     if ( !on ) return;
     const count = LibraryScreen.selected.size;
@@ -70,6 +70,7 @@ const BulkBar = {
   },
 
   async run( action , value ) {
+    if ( Acting.readOnly() ) return;
     const ids = Array.from( LibraryScreen.selected );
     if ( !ids.length ) return;
     const n = ids.length;

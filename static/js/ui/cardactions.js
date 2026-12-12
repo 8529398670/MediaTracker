@@ -40,6 +40,8 @@ const CardActions = {
   },
 
   async run( action , row , control , screen ) {
+    // Read-only: looking and opening only, whatever reached here.
+    if ( Acting.readOnly() && action !== "expand" && action !== "edit" && action !== "open" ) return;
     const s = row.s || {};
     const title = row.t.title;
     try {

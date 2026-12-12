@@ -70,6 +70,10 @@ const Editor = {
     const acting = Library.subject !== App.currentUser.id;
     Dom.text( Dom.get( "editor-mine-heading" ) , acting ? I18n.fill( "editor.theirs_heading" , { name: Vocab.personName( Library.subject ) } ) : I18n.get( "editor.mine_heading" ) );
     Dom.show( Dom.get( "editor-delete" ) , !t.deleted_at );
+    // Read-only: Details to read, every field locked (Save, Delete and Fill
+    // in carry data-write and are hidden by style.css).
+    const locked = Acting.readOnly();
+    Dom.all( "input, select, textarea" , Dom.get( "editor-form" ) ).forEach( ( field ) => { field.disabled = locked; } );
     this.renderHeader();
     this.renderFamily();
     this.modal.show();
@@ -141,6 +145,7 @@ const Editor = {
   },
 
   async save() {
+    if ( Acting.readOnly() ) return;
     const row = this.row;
     const t = row.t;
     const changes = {};
@@ -174,6 +179,7 @@ const Editor = {
   },
 
   async remove() {
+    if ( Acting.readOnly() ) return;
     const id = this.row.t.id;
     this.modal.hide();
     try {
@@ -184,6 +190,7 @@ const Editor = {
   },
 
   async enrich() {
+    if ( Acting.readOnly() ) return;
     const button = Dom.get( "editor-enrich" );
     button.disabled = true;
     try {

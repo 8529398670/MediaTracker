@@ -79,6 +79,8 @@ const Prefs = {
   async flush() {
     const changes = this.pending;
     this.pending = {};
+    // A viewer may rearrange their own view here; nothing is sent.
+    if ( Acting.readOnly() ) return;
     if ( !Object.keys( changes ).length ) return;
     try {
       await Api.savePrefs( changes );
@@ -90,6 +92,7 @@ const Prefs = {
   // -- saved views --------------------------------------------------------
 
   async reloadViews() {
+    if ( Acting.readOnly() ) return;
     this.views = await Api.views();
   },
 };

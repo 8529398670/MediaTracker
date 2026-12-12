@@ -79,14 +79,15 @@ const PlaylistsScreen = {
           ? Dom.el( "img" , { class: "playlist-thumb" , attrs: { src: row.t.poster , alt: "" , loading: "lazy" } } )
           : Dom.el( "span" , { class: "playlist-thumb is-empty" , children: [ Card.icon( row ? Vocab.typeIcon( row.t.type ) : "film" ) ] } );
       } );
+      const manage = !Acting.readOnly();
       const entry = Dom.el( "div" , { class: "list-group-item playlist-entry border rounded h-100" , attrs: { "data-id": String( playlist.id ) , "data-key": "playlist-" + playlist.id } , children: [
-        Dom.el( "span" , { class: "playlist-grip" , attrs: { "aria-hidden": "true" , title: I18n.get( "playlist.drag" ) } , children: [ Card.icon( "grip-vertical" ) ] } ),
+        manage ? Dom.el( "span" , { class: "playlist-grip" , attrs: { "aria-hidden": "true" , title: I18n.get( "playlist.drag" ) } , children: [ Card.icon( "grip-vertical" ) ] } ) : null,
         Dom.el( "a" , { class: "playlist-open" , attrs: { href: "#playlists/" + playlist.id } , children: [
           Dom.el( "span" , { class: "playlist-thumbs" , children: posters.length ? posters : [ Dom.el( "span" , { class: "playlist-thumb is-empty" , children: [ Card.icon( "collection-play" ) ] } ) ] } ),
           Dom.el( "span" , { class: "playlist-name" , text: playlist.name } ),
           Dom.el( "span" , { class: "playlist-count" , text: this.countText( playlist.items.length ) } ),
         ] } ),
-        Dom.el( "div" , { class: "dropdown" , children: [
+        manage ? Dom.el( "div" , { class: "dropdown" , children: [
           Dom.el( "button" , {
             class: "btn btn-sm btn-outline-secondary",
             attrs: { type: "button" , "data-bs-toggle": "dropdown" , "aria-expanded": "false" , "aria-label": I18n.fill( "playlist.manage" , { name: playlist.name } ) },
@@ -96,8 +97,8 @@ const PlaylistsScreen = {
             this.menuItem( "playlist.rename" , "pencil" , () => this.safely( () => Playlists.rename( playlist ) ) ),
             this.menuItem( "playlist.delete" , "trash3" , () => this.safely( () => Playlists.remove( playlist ) ) ),
           ] } ),
-        ] } ),
-      ] } );
+        ] } ) : null,
+      ].filter( Boolean ) } );
       OrderDrag.enable( entry , {
         id: playlist.id,
         ids: this.playlistIds,
@@ -127,6 +128,7 @@ const PlaylistsScreen = {
   },
 
   async create() {
+    if ( Acting.readOnly() ) return;
     await this.safely( async () => {
       const created = await Playlists.create( [] );
       if ( created ) window.location.hash = "#playlists/" + created.id;
@@ -248,13 +250,16 @@ const PlaylistsScreen = {
         if ( playlist ) this.safely( () => Playlists.removeItems( playlist , [ titleId ] , I18n.fill( "undo.playlist_removed" , { title: row ? row.t.title : titleId , name: playlist.name } ) , true ) );
       } },
     } );
+    // Read-only: the position is shown (locked); no grip, Move or Remove.
+    const manage = !Acting.readOnly();
+    input.disabled = !manage;
     const node = Dom.el( "div" , { class: "playlist-item" , attrs: { "data-id": titleId } , children: [
       Dom.el( "div" , { class: "playlist-handle" , children: [
-        Dom.el( "span" , { class: "playlist-grip" , attrs: { "aria-hidden": "true" , title: I18n.get( "playlist.drag" ) } , children: [ Card.icon( "grip-vertical" ) ] } ),
+        manage ? Dom.el( "span" , { class: "playlist-grip" , attrs: { "aria-hidden": "true" , title: I18n.get( "playlist.drag" ) } , children: [ Card.icon( "grip-vertical" ) ] } ) : null,
         input,
-        OrderDrag.menu( titleId , options ),
-        remove,
-      ] } ),
+        manage ? OrderDrag.menu( titleId , options ) : null,
+        manage ? remove : null,
+      ].filter( Boolean ) } ),
     ] } );
     OrderDrag.enable( node , Object.assign( {} , options , { id: titleId } ) );
     return { node: node , input: input , remove: remove , card: null , t: undefined , s: undefined };
@@ -262,6 +267,7 @@ const PlaylistsScreen = {
 
   // Renumbered on screen at once; the server's answer then replaces it.
   move( playlistId , titleId , position ) {
+    if ( Acting.readOnly() ) return;
     const row = Library.get( titleId );
     const playlist = Playlists.get( playlistId );
     if ( !playlist ) return;

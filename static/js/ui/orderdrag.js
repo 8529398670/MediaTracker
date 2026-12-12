@@ -22,6 +22,8 @@ const OrderDrag = {
   },
 
   enable( node , options ) {
+    // Read-only: rows are never draggable.
+    if ( Acting.readOnly() ) return;
     const id = options.id;
     node.setAttribute( "draggable" , "true" );
     node.addEventListener( "dragstart" , ( event ) => {
@@ -72,6 +74,8 @@ const OrderDrag = {
 
   // Top / up one / down one / bottom, for whoever cannot drag.
   menu( id , options ) {
+    // Read-only: no Move menu (an empty node keeps callers simple).
+    if ( Acting.readOnly() ) return Dom.el( "span" );
     const go = ( where ) => {
       const ids = options.ids();
       const now = ids.indexOf( id ) + 1;

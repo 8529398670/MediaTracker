@@ -13,6 +13,8 @@ const ViewsBar = {
     const here = window.location.hash;
     Prefs.views.filter( ( view ) => view.screen === screen ).forEach( ( view ) => {
       const on = view.query === here;
+      // Read-only: the pill opens the view; update, rename and delete are not offered.
+      const manage = !Acting.readOnly();
       bar.appendChild( Dom.el( "div" , { class: "btn-group view-pill" , children: [
         Dom.el( "a" , {
           class: "btn btn-sm " + ( on ? "btn-soft-primary" : "btn-outline-secondary" ),
@@ -20,16 +22,16 @@ const ViewsBar = {
           children: [ Card.icon( view.icon || "bookmark-star" ) , Dom.el( "span" , { text: " " + view.name } ) ],
           on: { click: () => { if ( view.card ) LibraryScreen.setCard( Object.assign( {} , Prefs.card( "library" ) , view.card ) , true ); } },
         } ),
-        Dom.el( "button" , {
+        manage ? Dom.el( "button" , {
           class: "btn btn-sm dropdown-toggle dropdown-toggle-split " + ( on ? "btn-soft-primary" : "btn-outline-secondary" ),
           attrs: { type: "button" , "data-bs-toggle": "dropdown" , "aria-expanded": "false" , "aria-label": I18n.fill( "views.manage" , { name: view.name } ) },
-        } ),
-        Dom.el( "ul" , { class: "dropdown-menu" , children: [
+        } ) : null,
+        manage ? Dom.el( "ul" , { class: "dropdown-menu" , children: [
           this.item( "views.update" , "arrow-repeat" , () => this.update( view ) ),
           this.item( "views.rename" , "pencil" , () => this.rename( view ) ),
           this.item( "views.delete" , "trash3" , () => this.remove( view ) ),
-        ] } ),
-      ] } ) );
+        ] } ) : null,
+      ].filter( Boolean ) } ) );
     } );
   },
 
@@ -43,6 +45,7 @@ const ViewsBar = {
   },
 
   async save() {
+    if ( Acting.readOnly() ) return;
     const name = window.prompt( I18n.get( "views.name_prompt" ) , LibraryScreen.placeLabel() );
     if ( !name || !name.trim() ) return;
     try {
@@ -67,18 +70,21 @@ const ViewsBar = {
   },
 
   async update( view ) {
+    if ( Acting.readOnly() ) return;
     const before = { query: view.query , card: view.card , scope: view.scope };
     const after = { query: window.location.hash , card: LibraryScreen.card , scope: LibraryScreen.scope };
     await this.change( view , after , before , I18n.fill( "undo.view_updated" , { name: view.name } ) );
   },
 
   async rename( view ) {
+    if ( Acting.readOnly() ) return;
     const name = window.prompt( I18n.get( "views.name_prompt" ) , view.name );
     if ( !name || !name.trim() || name.trim() === view.name ) return;
     await this.change( view , { name: name.trim() } , { name: view.name } , I18n.fill( "undo.view_renamed" , { name: name.trim() } ) );
   },
 
   async change( view , after , before , label ) {
+    if ( Acting.readOnly() ) return;
     try {
       await Undo.run( {
         label: label,
@@ -91,6 +97,7 @@ const ViewsBar = {
   },
 
   async remove( view ) {
+    if ( Acting.readOnly() ) return;
     try {
       await Undo.run( {
         label: I18n.fill( "undo.view_deleted" , { name: view.name } ),

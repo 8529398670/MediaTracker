@@ -55,7 +55,7 @@ const JobsScreen = {
   },
 
   controls( job ) {
-    if ( !App.isAdmin( this.me ) || !job.manual ) return Dom.el( "span" );
+    if ( Acting.readOnly() || !App.isAdmin( this.me ) || !job.manual ) return Dom.el( "span" );
     if ( job.running ) {
       return Dom.el( "button" , { class: "btn btn-sm btn-outline-danger" , text: I18n.get( "jobs.stop" ) , attrs: { type: "button" } , on: { click: () => this.act( job.name , "stop" ) } } );
     }
@@ -69,6 +69,7 @@ const JobsScreen = {
   },
 
   async act( name , action , options ) {
+    if ( Acting.readOnly() ) return;
     try {
       await Api.post( "/api/jobs/" + encodeURIComponent( name ) + "/" + action , { options: options || {} } );
       this.poll();

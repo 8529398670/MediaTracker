@@ -9,6 +9,9 @@ const AddScreen = {
   BATCH: 5,
 
   init() {
+    // Adding only writes (and its lookup is a POST): read-only has no Add
+    // screen, so Nav neither lists it nor opens it.
+    if ( Acting.readOnly() ) return;
     Dom.show( Dom.get( "add-panel" ) , true );
     const types = Dom.get( "add-type" );
     Library.on( ( change ) => { if ( change.kind === "load" ) this.fillTypes( types ); } );

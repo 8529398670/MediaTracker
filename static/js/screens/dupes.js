@@ -34,19 +34,21 @@ const DupesScreen = {
           Dom.el( "div" , { class: "flex-grow-1 min-w-0" , children: [
             Dom.el( "div" , { class: "fw-semibold" , text: title.title + ( title.year ? " (" + title.year + ")" : "" ) } ),
             Dom.el( "div" , { class: "small text-body-secondary" , text: [ Vocab.typeLabel( title.type ) , title.creator , Vocab.date( title.added_at ) ].filter( Boolean ).join( " · " ) } ),
-            Dom.el( "button" , { class: "btn btn-sm btn-success mt-1" , attrs: { type: "button" } , children: [ Card.icon( "check2" ) , Dom.el( "span" , { text: " " + I18n.get( "dupes.keep" ) } ) ] , on: { click: () => this.merge( title , group ) } } ),
+            // Keep and Not duplicates write; read-only only lists the groups.
+            Acting.readOnly() ? Dom.el( "span" ) : Dom.el( "button" , { class: "btn btn-sm btn-success mt-1" , attrs: { type: "button" } , children: [ Card.icon( "check2" ) , Dom.el( "span" , { text: " " + I18n.get( "dupes.keep" ) } ) ] , on: { click: () => this.merge( title , group ) } } ),
           ] } ),
         ] } ) );
       } );
       box.appendChild( Dom.el( "div" , { class: "list-group-item" , children: [
         Dom.el( "div" , { class: "small text-body-secondary mb-2" , text: I18n.get( "dupes.why_" + group.why ) || group.why } ),
         list,
-        Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary mt-2" , text: I18n.get( "dupes.not_dupes" ) , attrs: { type: "button" } , on: { click: () => this.dismiss( group ) } } ),
+        Acting.readOnly() ? Dom.el( "span" ) : Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary mt-2" , text: I18n.get( "dupes.not_dupes" ) , attrs: { type: "button" } , on: { click: () => this.dismiss( group ) } } ),
       ] } ) );
     } );
   },
 
   async merge( keep , group ) {
+    if ( Acting.readOnly() ) return;
     const drop = group.ids.filter( ( id ) => id !== keep.id );
     let result = null;
     try {
@@ -70,6 +72,7 @@ const DupesScreen = {
   },
 
   async dismiss( group ) {
+    if ( Acting.readOnly() ) return;
     let pairs = [];
     try {
       await Undo.run( {

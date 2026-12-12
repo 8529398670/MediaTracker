@@ -89,6 +89,7 @@ const Suggestions = {
   // Asks for a name; resolves to the new list, or null if they backed out.
   // refs, when given, go in it at once.
   async create( refs , label ) {
+    if ( Acting.readOnly() ) return null;
     const name = window.prompt( I18n.get( "suggestion.name_prompt" ) );
     if ( !name || !name.trim() ) return null;
     let created = null;
@@ -114,6 +115,7 @@ const Suggestions = {
   },
 
   async rename( entry ) {
+    if ( Acting.readOnly() ) return;
     const name = window.prompt( I18n.get( "suggestion.rename_prompt" ) , entry.name );
     if ( !name || !name.trim() || name.trim() === entry.name ) return;
     const old = entry.name;
@@ -125,6 +127,7 @@ const Suggestions = {
   },
 
   async remove( entry ) {
+    if ( Acting.readOnly() ) return;
     await Undo.run( {
       label: I18n.fill( "undo.suggestion_deleted" , { name: entry.name } ),
       toast: true,
@@ -138,6 +141,7 @@ const Suggestions = {
   },
 
   async reorder( ids ) {
+    if ( Acting.readOnly() ) return;
     const before = this.list.map( ( entry ) => entry.id );
     const apply = async ( order ) => {
       this.list.sort( ( a , b ) => order.indexOf( a.id ) - order.indexOf( b.id ) );
@@ -164,6 +168,7 @@ const Suggestions = {
 
   // One item change, undone by putting the whole list back as it was.
   async change( entry , action , body , label , toast ) {
+    if ( Acting.readOnly() ) return;
     let before = null;
     await Undo.run( {
       label: label,
@@ -192,6 +197,7 @@ const Suggestions = {
   // A pick from a card's Suggest menu (data-value: a list id, or "new"):
   // into that list, or out of it if it is there already.
   async pick( value , row ) {
+    if ( Acting.readOnly() ) return;
     const title = row.t.title;
     try {
       if ( value === "new" ) {

@@ -21,7 +21,7 @@ from starlette.middleware import Middleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
-from app.core import assets, bootstrap, config, config_live, db, graceful, housekeeping, instances, jobs, language, live_reload, logs, server_lock
+from app.core import assets, bootstrap, changes, config, config_live, db, graceful, housekeeping, instances, jobs, language, live_reload, logs, server_lock
 from app.core import sse
 from app.core.maintenance import Maintenance
 from app.core.middleware import EXCEPTION_HANDLERS, AppVersion, NoStore, RateLimit, SecurityHeaders
@@ -33,11 +33,16 @@ from app.discover import catalogue, certs
 from app.jobs import runner as media_jobs
 from app.jobs import scheduler
 from app.models import media_ready, playlists, sources, suggestions, titles, views
+from app.models import media_user_data  # noqa: F401 -- registers MediaTracker's parts of a copy and a mirror
 from app.providers import compat, net
 from app.reference import images, imdb, imdb_genres
 from app.reference import paths as reference_paths
 from app.core.skill_origin import skill_origin
 from app.routes import build_routes
+
+# Open pages per scope with a live screen (app/core/changes.py): each holds a
+# connection while it is showing.
+CHANGES_LIMIT = 256
 
 # How often config.yaml is checked for edits made outside the Settings screen.
 CONFIG_POLL_SECONDS = 2
@@ -142,12 +147,15 @@ def build_app(
     # MediaTracker's own purge runs the same way: once in each database, so
     # one instance failing does not stop the others.
     registry.register("purge-media", housekeeping.HOUR_SECONDS, housekeeping.per_scope(manager, lambda store: purge_media(store, settings)))
+    # Nudges open pages when something they show changes. See app/core/changes.
+    notifier = changes.Notifier(CHANGES_LIMIT)
     # One live-tail hub per scope, so a page hears only its own log.
     log_hubs = sse.Hubs()
 
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
         loop = asyncio.get_running_loop()
+        notifier.loop = loop
         logger.on_flushed = lambda scope: _publish_from_thread(loop, log_hubs, scope)
         logger.start()
         logger.system(logs.LEVEL_INFO, "server started", {"version": version})
@@ -170,6 +178,8 @@ def build_app(
             # on_stop). Jobs next, since they write to the log; the log last.
             watcher.cancel()
             await registry.stop()
+            notifier.loop = None
+            notifier.close()
             log_hubs.close()
             logger.on_flushed = None
             logger.system(logs.LEVEL_INFO, "server stopped")
@@ -212,6 +222,7 @@ def build_app(
     app.state.instances = manager
     app.state.logs = logger
     app.state.jobs = registry
+    app.state.changes = notifier
     app.state.log_hubs = log_hubs
     app.state.language = lang
     # Reported to MCP clients as serverInfo.version.
@@ -277,6 +288,7 @@ def serve(version: str) -> None:
     def stop_waiting() -> None:
         """Before uvicorn waits for connections: it would otherwise wait the
         full 10 seconds for a request that is never going to finish."""
+        app.state.changes.close()
         app.state.log_hubs.close()
         if reload_watcher is not None:
             reload_watcher.close()

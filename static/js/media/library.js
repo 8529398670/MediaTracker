@@ -157,6 +157,7 @@ const Library = {
   // sends the previous values and expects the new ones, so it is refused
   // (409) rather than overwriting a change made since on another device.
   async setState( id , changes , label ) {
+    if ( Acting.readOnly() ) return;
     const row = this.get( id );
     if ( !row ) return;
     const before = Object.assign( {} , row.s );
@@ -218,6 +219,7 @@ const Library = {
 
   // The same change to many titles, as one undo step.
   async setStates( ids , changes , label ) {
+    if ( Acting.readOnly() ) return;
     const all = {};
     ids.forEach( ( id ) => { all[ id ] = changes; } );
     let previous = {};
@@ -239,6 +241,7 @@ const Library = {
   // -- the shared title ---------------------------------------------------
 
   async updateTitle( id , changes ) {
+    if ( Acting.readOnly() ) return;
     const row = this.get( id );
     if ( !row ) return null;
     const result = await Api.updateTitle( id , changes );
@@ -257,6 +260,7 @@ const Library = {
   },
 
   async deleteTitle( id ) {
+    if ( Acting.readOnly() ) return;
     const row = this.get( id );
     if ( !row ) return;
     await Undo.run( {
@@ -268,6 +272,7 @@ const Library = {
   },
 
   async restoreTitle( id ) {
+    if ( Acting.readOnly() ) return;
     const row = this.get( id );
     if ( !row ) return;
     await Undo.run( {

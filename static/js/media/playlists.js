@@ -60,6 +60,7 @@ const Playlists = {
 
   // Asks for a name; resolves to the new playlist, or null if they backed out.
   async create( items , label ) {
+    if ( Acting.readOnly() ) return null;
     const name = window.prompt( I18n.get( "playlist.name_prompt" ) );
     if ( !name || !name.trim() ) return null;
     let created = null;
@@ -84,6 +85,7 @@ const Playlists = {
   },
 
   async rename( playlist ) {
+    if ( Acting.readOnly() ) return;
     const name = window.prompt( I18n.get( "playlist.rename_prompt" ) , playlist.name );
     if ( !name || !name.trim() || name.trim() === playlist.name ) return;
     const old = playlist.name;
@@ -95,6 +97,7 @@ const Playlists = {
   },
 
   async remove( playlist ) {
+    if ( Acting.readOnly() ) return;
     await Undo.run( {
       label: I18n.fill( "undo.playlist_deleted" , { name: playlist.name } ),
       toast: true,
@@ -108,6 +111,7 @@ const Playlists = {
   },
 
   async reorder( ids ) {
+    if ( Acting.readOnly() ) return;
     const before = this.list.map( ( playlist ) => playlist.id );
     const apply = async ( order ) => {
       this.list.sort( ( a , b ) => order.indexOf( a.id ) - order.indexOf( b.id ) );
@@ -123,6 +127,7 @@ const Playlists = {
 
   // One item change, undone by putting the whole list back as it was.
   async change( playlist , action , body , label , toast ) {
+    if ( Acting.readOnly() ) return;
     let before = null;
     await Undo.run( {
       label: label,

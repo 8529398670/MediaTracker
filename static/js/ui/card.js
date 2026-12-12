@@ -74,7 +74,8 @@ const Card = {
     article.appendChild( body );
 
     if ( t.deleted_at ) {
-      article.appendChild( this.buttonRow( "card-footer media-actions" , [ "restore" ] , row ) );
+      // Restore writes: a read-only browser sees a deleted title, nothing more.
+      if ( !Acting.readOnly() ) article.appendChild( this.buttonRow( "card-footer media-actions" , [ "restore" ] , row ) );
       return article;
     }
     // The face: Watched, the chosen links and More. More opens the title's
@@ -223,6 +224,7 @@ const Card = {
   },
 
   addCorner() {
+    if ( Acting.readOnly() ) return null;
     const text = I18n.get( "card.menu_add" );
     return Dom.el( "button" , {
       class: "btn media-add",
@@ -351,6 +353,10 @@ const Card = {
 
   button( id , row ) {
     const t = row.t;
+    // Read-only: links and Details stay; every state or action button that
+    // writes (Watched, Queue, Love, Rate, Playlist, Suggest, Add, Seen it,
+    // Skip, Restore) is not drawn at all.
+    if ( Acting.readOnly() && id !== "edit" && ( id === "restore" || !Vocab.BUTTONS[ id ] || Vocab.BUTTONS[ id ].kind !== "link" ) ) return null;
     if ( id === "restore" ) {
       return this.makeButton( "restore" , "arrow-counterclockwise" , I18n.get( "card.button_restore" ) , "btn-outline-secondary" , { "data-action": "restore" , "data-tone": "primary" } );
     }

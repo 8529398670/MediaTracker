@@ -31,6 +31,7 @@ const TypesScreen = {
     const body = Dom.get( "types-table" ).querySelector( "tbody" );
     if ( !body ) return;
     Dom.clear( body );
+    const readOnly = Acting.readOnly();
     Library.types.forEach( ( type ) => {
       const count = Library.counts( type.id ).total;
       const label = Dom.el( "input" , { class: "form-control form-control-sm" , attrs: { maxlength: "40" , "aria-label": I18n.get( "types.label" ) } } );
@@ -41,9 +42,12 @@ const TypesScreen = {
       icon.addEventListener( "change" , () => this.save( type , { icon: icon.value.trim() } ) );
       const lookup = Dom.el( "select" , { class: "form-select form-select-sm" , attrs: { "aria-label": I18n.get( "types.lookup" ) } } );
       this.fillKinds( lookup , type.lookup );
-      lookup.disabled = Boolean( type.builtin );
+      lookup.disabled = Boolean( type.builtin ) || readOnly;
+      // Read-only: the table is a list to read.
+      label.disabled = readOnly;
+      icon.disabled = readOnly;
       lookup.addEventListener( "change" , () => this.save( type , { lookup: lookup.value } ) );
-      const remove = type.builtin ? Dom.el( "span" ) : Dom.el( "button" , {
+      const remove = type.builtin || readOnly ? Dom.el( "span" ) : Dom.el( "button" , {
         class: "btn btn-sm btn-outline-danger",
         attrs: { type: "button" },
         children: [ Card.icon( "trash3" ) , Dom.el( "span" , { text: " " + I18n.get( "types.delete" ) } ) ],
@@ -61,6 +65,7 @@ const TypesScreen = {
   },
 
   async save( type , changes ) {
+    if ( Acting.readOnly() ) return;
     const before = { id: type.id , label: type.label , icon: type.icon || "" , lookup: type.lookup };
     const after = Object.assign( {} , before , changes );
     try {
@@ -75,6 +80,7 @@ const TypesScreen = {
   },
 
   async create() {
+    if ( Acting.readOnly() ) return;
     const label = Dom.get( "type-label" ).value.trim();
     if ( !label ) return;
     const id = label.toLowerCase().normalize( "NFKD" ).replace( /[^a-z0-9]+/g , "-" ).replace( /^-+|-+$/g , "" ).slice( 0 , 32 ) || "type";
@@ -94,6 +100,7 @@ const TypesScreen = {
   },
 
   async remove( type , count ) {
+    if ( Acting.readOnly() ) return;
     let target = null;
     if ( count ) {
       const others = Library.types.filter( ( other ) => other.id !== type.id );

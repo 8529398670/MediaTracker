@@ -18,6 +18,14 @@ const Acting = {
     if ( me.can_show_others && me.default_subject != null && me.default_subject !== me.id ) Api.subject = me.default_subject;
   },
 
+  // A viewer account, or a browser opened through a read-only view link,
+  // looks and changes nothing: the server answers 403 view_only to every
+  // non-GET, so no screen offers a control that writes or fires a write on
+  // its own. Everything in js/media, js/screens and js/ui asks this.
+  readOnly() {
+    return Boolean( this.me && ( this.me.role === "viewer" || this.me.viewing ) );
+  },
+
   // An admin can lock the choice: the picker still says whose lists these
   // are, but cannot be changed (the server refuses anyone else anyway).
   locked() {

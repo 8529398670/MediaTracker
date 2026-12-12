@@ -33,6 +33,9 @@ const OnlineSearch = {
   // match a cast member or a director do not count, and neither do the
   // filters. A search with operators (genre:, -word) is never a title.
   needed( text , catalogueHit ) {
+    // The lookup is a POST (/api/resolve), which a read-only browser may not
+    // send, and its cards only offer Add.
+    if ( Acting.readOnly() ) return false;
     if ( !this.wanted( text ) || catalogueHit ) return false;
     const imdb = Search.imdbId( text );
     if ( imdb ) return !this.libraryRows().some( ( row ) => String( row.t.imdb_id || "" ).toLowerCase() === imdb );
@@ -49,7 +52,7 @@ const OnlineSearch = {
 
   // Ask once per text, after a pause; then() runs when the answer is in.
   ask( text , owner , then ) {
-    if ( !this.wanted( text ) ) return;
+    if ( Acting.readOnly() || !this.wanted( text ) ) return;
     const known = this.found.get( text );
     if ( known === null || ( known && !( known.failed && Date.now() - known.at > this.RETRY_MS ) ) ) return;
     window.clearTimeout( this.timers.get( owner ) );
@@ -57,7 +60,7 @@ const OnlineSearch = {
   },
 
   async fetch( text ) {
-    if ( this.found.get( text ) === null ) return;
+    if ( Acting.readOnly() || this.found.get( text ) === null ) return;
     this.found.set( text , null );
     let result = null;
     try {
@@ -152,6 +155,7 @@ const OnlineSearch = {
   },
 
   async act( action , row , article ) {
+    if ( Acting.readOnly() ) return;
     try {
       if ( action === "expand" ) { Card.toggle( article ); return; }
       if ( action === "skip" ) { row.hidden = true; return; }

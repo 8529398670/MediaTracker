@@ -122,8 +122,9 @@ const SuggestionsScreen = {
           : Dom.el( "span" , { class: "playlist-thumb is-empty" , children: [ Card.icon( "film" ) ] } );
       } );
       const waiting = entry.items.filter( ( item ) => !item.title_id ).length;
+      const manage = !Acting.readOnly();
       const node = Dom.el( "div" , { class: "list-group-item playlist-entry border rounded h-100" , attrs: { "data-id": String( entry.id ) , "data-key": "suggestion-" + entry.id } , children: [
-        Dom.el( "span" , { class: "playlist-grip" , attrs: { "aria-hidden": "true" , title: I18n.get( "playlist.drag" ) } , children: [ Card.icon( "grip-vertical" ) ] } ),
+        manage ? Dom.el( "span" , { class: "playlist-grip" , attrs: { "aria-hidden": "true" , title: I18n.get( "playlist.drag" ) } , children: [ Card.icon( "grip-vertical" ) ] } ) : null,
         Dom.el( "a" , { class: "playlist-open" , attrs: { href: "#suggestions/" + entry.id } , children: [
           Dom.el( "span" , { class: "playlist-thumbs" , children: posters.length ? posters : [ Dom.el( "span" , { class: "playlist-thumb is-empty" , children: [ Card.icon( "lightbulb" ) ] } ) ] } ),
           Dom.el( "span" , { class: "d-flex flex-column min-w-0" , children: [
@@ -132,7 +133,7 @@ const SuggestionsScreen = {
           ] } ),
           Dom.el( "span" , { class: "playlist-count" , text: this.countText( entry.items.length ) } ),
         ] } ),
-        Dom.el( "div" , { class: "dropdown" , children: [
+        manage ? Dom.el( "div" , { class: "dropdown" , children: [
           Dom.el( "button" , {
             class: "btn btn-sm btn-outline-secondary",
             attrs: { type: "button" , "data-bs-toggle": "dropdown" , "aria-expanded": "false" , "aria-label": I18n.fill( "playlist.manage" , { name: entry.name } ) },
@@ -142,8 +143,8 @@ const SuggestionsScreen = {
             PlaylistsScreen.menuItem( "suggestion.rename" , "pencil" , () => this.safely( () => Suggestions.rename( entry ) ) ),
             PlaylistsScreen.menuItem( "suggestion.delete" , "trash3" , () => this.safely( () => Suggestions.remove( entry ) ) ),
           ] } ),
-        ] } ),
-      ] } );
+        ] } ) : null,
+      ].filter( Boolean ) } );
       OrderDrag.enable( node , {
         id: entry.id,
         ids: this.listIds,
@@ -163,6 +164,7 @@ const SuggestionsScreen = {
   },
 
   async create() {
+    if ( Acting.readOnly() ) return;
     await this.safely( async () => {
       const created = await Suggestions.create( [] );
       if ( created ) window.location.hash = "#suggestions/" + created.id;
@@ -281,6 +283,7 @@ const SuggestionsScreen = {
       this.orders = { listId: listId , ids: () => this.items( listId ) , move: ( moving , position ) => this.move( listId , moving , position ) };
     }
     const options = this.orders;
+    const readOnly = Acting.readOnly();
     const handle = Dom.el( "div" , { class: "playlist-handle" } );
     let input = null;
     if ( inOrder ) {
@@ -297,12 +300,14 @@ const SuggestionsScreen = {
         this.move( listId , ref , position );
       } );
       input.addEventListener( "keydown" , ( event ) => { if ( event.key === "Escape" ) { input.value = String( now() ); input.blur(); } } );
-      handle.appendChild( Dom.el( "span" , { class: "playlist-grip" , attrs: { "aria-hidden": "true" , title: I18n.get( "playlist.drag" ) } , children: [ Card.icon( "grip-vertical" ) ] } ) );
+      // Read-only: the position is shown (locked); no grip, Move, Note or Remove.
+      input.disabled = readOnly;
+      if ( !readOnly ) handle.appendChild( Dom.el( "span" , { class: "playlist-grip" , attrs: { "aria-hidden": "true" , title: I18n.get( "playlist.drag" ) } , children: [ Card.icon( "grip-vertical" ) ] } ) );
       handle.appendChild( input );
-      handle.appendChild( OrderDrag.menu( ref , options ) );
+      if ( !readOnly ) handle.appendChild( OrderDrag.menu( ref , options ) );
     }
     const cached = { node: null , input: input , remove: null , card: null , note: null , body: null , stamp: null , row: null , title: ref };
-    handle.appendChild( Dom.el( "button" , {
+    if ( !readOnly ) handle.appendChild( Dom.el( "button" , {
       class: "btn btn-sm btn-outline-secondary",
       attrs: { type: "button" , title: I18n.get( "suggestion.note" ) , "aria-label": I18n.get( "suggestion.note" ) },
       children: [ Card.icon( "pencil" ) ],
@@ -317,15 +322,16 @@ const SuggestionsScreen = {
         if ( entry ) this.safely( () => Suggestions.removeItems( entry , [ ref ] , I18n.fill( "undo.suggestion_removed" , { title: cached.title , name: entry.name } ) , true ) );
       } },
     } );
-    handle.appendChild( cached.remove );
+    if ( !readOnly ) handle.appendChild( cached.remove );
     cached.note = Dom.el( "p" , { class: "suggestion-note small text-body-secondary mb-0 mt-1" } );
     cached.body = Dom.el( "div" , { class: "min-w-0" , children: [ cached.note ] } );
     cached.node = Dom.el( "div" , { class: "playlist-item" , attrs: { "data-id": ref } , children: [ handle , cached.body ] } );
-    if ( inOrder ) OrderDrag.enable( cached.node , Object.assign( {} , options , { id: ref } ) );
+    if ( inOrder && !readOnly ) OrderDrag.enable( cached.node , Object.assign( {} , options , { id: ref } ) );
     return cached;
   },
 
   editNote( listId , ref , title ) {
+    if ( Acting.readOnly() ) return;
     const entry = Suggestions.get( listId );
     const item = entry && entry.items.find( ( other ) => other.ref === ref );
     if ( !item ) return;
@@ -335,6 +341,7 @@ const SuggestionsScreen = {
   },
 
   move( listId , ref , position ) {
+    if ( Acting.readOnly() ) return;
     const entry = Suggestions.get( listId );
     if ( !entry ) return;
     const cached = this.rows.get( ref );
