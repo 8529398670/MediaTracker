@@ -69,6 +69,7 @@ const App = {
     }
 
     Dom.all( "input[type=password]" ).forEach( ( input ) => Dom.revealable( input ) );
+    Dom.all( "input[type=search]" ).forEach( ( input ) => Dom.clearable( input ) );
     // Not a plain #main link: a fragment would put a step in Back.
     Dom.get( "skip-link" ).addEventListener( "click" , ( event ) => {
       event.preventDefault();

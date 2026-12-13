@@ -92,6 +92,7 @@ ui:
   qr_button: "QR code"
   qr_label: "QR code for the link above"
   show_password: "Show password"
+  clear_search: "Clear search"
 
 # Coming back to a tab that was left open (static/js/fresh.js).
 fresh:

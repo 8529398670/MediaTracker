@@ -603,7 +603,8 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 /* A search box is for a few words; across a wide card it reads as a second
    heading and pushes the table it filters further from the eye. The box, not
    its role="search" holder, which may be a whole toolbar (Settings). */
-.view [role="search"] input[type="search"] { max-width: 28rem; }
+.view [role="search"] input[type="search"],
+.view [role="search"] .search-clear-wrap { max-width: 28rem; }
 
 /* A card that folds away: <details class="card card-collapse"> with a
    <summary class="card-header">. For a list most visits don't need. */
@@ -1275,3 +1276,22 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 [data-viewing] [data-sign-in] {
   display: none !important;
 }
+
+/* Search fields' clear button (Dom.clearable). Ours replaces the browser's,
+   which iOS and Firefox never draw, so every platform shows the same one. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.search-clear-wrap { position: relative; display: block; }
+.search-clear-wrap > input[type="search"] { padding-right: 2.5rem; }
+.input-group > .search-clear-wrap { flex: 1 1 auto; width: 1%; min-width: 0; }
+.input-group > .search-clear-wrap:not(:first-child) > .form-control { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.input-group > .search-clear-wrap:not(:last-child) > .form-control { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.input-group > .search-clear-wrap > .form-control:focus { position: relative; z-index: 5; }
+.search-clear {
+  position: absolute; top: 0; right: 0; bottom: 0; z-index: 6;
+  width: 2.5rem; display: flex; align-items: center; justify-content: center;
+  border: 0; background: none; padding: 0;
+  color: var(--bs-secondary-color); font-size: 1rem; cursor: pointer;
+}
+.search-clear[hidden] { display: none; }
+.search-clear:hover { color: var(--bs-body-color); }

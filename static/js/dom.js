@@ -636,6 +636,44 @@ const Dom = {
     if ( input.form ) input.form.addEventListener( "submit" , () => set( false ) );
   },
 
+  // Adds a clear button to a search field. Browsers draw their own only
+  // sometimes (never on iOS, never in Firefox), so ours replaces theirs
+  // everywhere. It shows while the field holds text, including text a screen
+  // writes back itself (search.value = ...), and clearing it sends the same
+  // "input" event typing does, so every screen's own listener runs.
+  // A key set to "" leaves it out.
+  clearable( input ) {
+    const label = I18n.get( "ui.clear_search" );
+    if ( label === "" || input.closest( ".search-clear-wrap" ) ) return;
+    const wrap = this.el( "span" , { class: "search-clear-wrap" } );
+    const button = this.el( "button" , {
+      class: "search-clear",
+      attrs: { type: "button" , "aria-label": label , title: label , tabindex: "-1" },
+      children: [ this.el( "i" , { class: "bi bi-x-circle-fill" , attrs: { "aria-hidden": "true" } } ) ],
+    } );
+    const sync = () => { button.hidden = input.value === ""; };
+    // Not Dom.el's on.click: that goes through press, and clearing is instant.
+    // pointerdown keeps the field focused, so the keyboard stays up on a phone.
+    button.addEventListener( "pointerdown" , ( event ) => event.preventDefault() );
+    button.addEventListener( "click" , () => {
+      input.value = "";
+      input.dispatchEvent( new Event( "input" , { bubbles: true } ) );
+      input.dispatchEvent( new Event( "search" , { bubbles: true } ) );
+      input.focus();
+    } );
+    const native = Object.getOwnPropertyDescriptor( HTMLInputElement.prototype , "value" );
+    Object.defineProperty( input , "value" , {
+      configurable: true,
+      get() { return native.get.call( this ); },
+      set( next ) { native.set.call( this , next ); sync(); },
+    } );
+    input.addEventListener( "input" , sync );
+    if ( input.form ) input.form.addEventListener( "reset" , () => window.setTimeout( sync ) );
+    input.replaceWith( wrap );
+    wrap.append( input , button );
+    sync();
+  },
+
   // A problem with one field, shown under it and tied to it for screen readers.
   // Typing in the field clears it. Under a wrapper (a show-password group, a
   // switch) it goes after the wrapper, where Bootstrap's sibling rule cannot
