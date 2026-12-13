@@ -20,7 +20,11 @@ every part:
   a change the target makes to a copy is overwritten by the source's next
   change.
 - A record that arrived through a mirror is never mirrored onward, so mirrors
-  do not chain (A to B to C) or loop (A to B to A).
+  do not chain (A to B to C) or loop (A to B to A). The one exception is an
+  account the app names with set_fan_out (MediaTracker: the shared library's
+  hub, app/models/library_hub.py): what arrives there does go on to its other
+  mirrors. This departs from the python-webserver template; keep it on an
+  upgrade.
 
 A sync runs every part of one mirror in one transaction. The "mirrors" job
 syncs every mirror every 30 seconds (core/housekeeping.py), and an admin can
@@ -55,6 +59,17 @@ from app.models.user_data import (
     valid_clash_mode,
 )
 from app.models.users import User, may_act_on_tx, owner_id_tx
+
+# The accounts whose arrived records are mirrored onward (see the module
+# comment). The app sets it; by default there are none.
+_fan_out: Callable[[Transaction], set[int]] = lambda _tx: set()
+
+
+def set_fan_out(accounts: Callable[[Transaction], set[int]]) -> None:
+    """Names, per sync, the accounts whose arrived records fan out."""
+    global _fan_out
+    _fan_out = accounts
+
 
 class MirrorSkip(Exception):
     """A part saying a record cannot be copied now: counted as skipped, and
@@ -483,6 +498,9 @@ def _sync_mirror(tx: Transaction, mirror: Mirror, undo: list[Callable[[], None]]
             arrived.add(_arrived_key(pair[1], link.part, link.b))
         else:
             arrived.add(_arrived_key(pair[0], link.part, link.a))
+    fan_out = _fan_out(tx)
+    if fan_out:
+        arrived = {key for key in arrived if int(key.split("|", 1)[0]) not in fan_out}
     sync = MirrorSync(mirror, own, undo, after)
     report: list[Record] = []
     not_mirrored: list[Record] = []

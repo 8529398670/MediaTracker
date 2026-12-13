@@ -73,6 +73,26 @@ The background jobs follow the same split: the IMDb, catalogue and age-rating jo
 - **Saved views** are one-tap pills holding a query plus a card layout.
 - **Admins can switch "Showing" in the navbar** to look after someone else's lists.
 
+## Shared library (optional)
+
+Titles are always shared. Statuses, ratings, hearts, notes, playlists, saved views, suggestions and Discover verdicts are each person's own, unless an instance turns on the shared library.
+
+- **Off by default.** Turn it on from the **Shared library** card on the Users screen (owner or instance admin) or with `admin_set_shared_library`.
+- **One account is the hub.** Every other enabled person's account is mirrored with it, two-way, within about a minute, including people who join later.
+  - What reaches the hub goes on to everyone else, so the instance keeps one library.
+  - The owner's seat and service accounts are never included.
+- **Leaving someone out:** delete their shared library mirror from their Mirrors card. They stay out until the hub changes.
+- **From the command line:**
+
+```bash
+python -m app manage shared-library --name "Library" --move-seat-library
+```
+
+  - `--name` makes a new admin account as the hub and prints its login link. `--user-id 3` uses an existing account instead, and `--off` turns the shared library off.
+  - `--move-seat-library` first moves what the owner's seat keeps for itself to the hub. A server moved to instances had the old owner's library on the seat.
+- Turning it off or changing the hub keeps the mirrors already made.
+- Where someone already had their own status on a title before joining, the mirror keeps theirs for that title.
+
 ## Tests
 
 ```bash

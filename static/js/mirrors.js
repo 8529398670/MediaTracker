@@ -14,6 +14,59 @@ const Mirrors = {
 
   init() {
     Dom.get( "user-mirrors-close" ).addEventListener( "click" , () => this.closeFor() );
+    this.drawSharedLibrary();
+  },
+
+  // The shared library card: which account is the hub every other account
+  // is mirrored with. Only the owner or an instance admin may change it; any
+  // admin sees it.
+  async drawSharedLibrary() {
+    const card = Dom.get( "shared-library" );
+    const mount = Dom.get( "shared-library-body" );
+    let setting;
+    try {
+      await this.accounts();
+      setting = await Api.sharedLibrary();
+    } catch ( error ) {
+      Dom.show( card , false );
+      return;
+    }
+    Dom.show( card , true );
+    const me = App.currentUser;
+    const mayChange = me.is_owner || me.account_role === "instance_admin";
+    const options = [ { value: "0" , label: I18n.get( "shared_library.none_option" ) } ].concat(
+      Object.entries( this.names )
+        .filter( ( entry ) => this.mirrorable[ entry[ 0 ] ] )
+        .map( ( entry ) => ( { value: entry[ 0 ] , label: entry[ 1 ] } ) ) );
+    const current = setting.user_id
+      ? I18n.get( "shared_library.current" ).replace( "{name}" , () => this.nameOf( setting.user_id ) )
+      : I18n.get( "shared_library.off" );
+    const children = [ Dom.el( "p" , { class: "mb-2" , children: [ Dom.el( "strong" , { text: current } ) ] } ) ];
+    if ( setting.opted_out && setting.opted_out.length > 0 ) {
+      children.push( Dom.el( "p" , { class: "small text-body-secondary" , text: I18n.get( "shared_library.opted_out" )
+        .replace( "{names}" , () => setting.opted_out.map( ( id ) => this.nameOf( id ) ).join( ", " ) ) } ) );
+    }
+    if ( mayChange ) {
+      children.push( Dom.el( "button" , {
+        class: "btn btn-outline-secondary",
+        text: I18n.get( "shared_library.change_button" ),
+        on: { click: async () => {
+          const saved = await Dom.form( {
+            title: I18n.get( "shared_library.change_heading" ),
+            submit: I18n.get( "shared_library.change_submit" ),
+            fields: [
+              { name: "hub" , type: "select" , label: I18n.get( "shared_library.hub_label" ) , value: String( setting.user_id || 0 ) , options: options ,
+                help: I18n.get( "shared_library.hub_help" ) },
+            ],
+            save: ( values ) => Api.setSharedLibrary( Number( values.hub ) ),
+          } );
+          if ( !saved ) return;
+          Dom.toast( I18n.get( "shared_library.saved_toast" ) , "ok" );
+          await this.drawSharedLibrary();
+        } },
+      } ) );
+    }
+    mount.replaceChildren( ...children );
   },
 
   async showFor( user ) {

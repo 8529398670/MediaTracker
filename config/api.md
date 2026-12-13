@@ -1393,6 +1393,8 @@ Off by default. When on, the key may ask POST /api/account/login-link for a link
 | POST | [`/api/admin/mirrors`](#post-apiadminmirrors) | Mirror one account's data into another | browser session or API key, admins |
 | POST | [`/api/admin/mirrors/{mirror_id}/delete`](#post-apiadminmirrorsmirror_iddelete) | End a mirror | browser session or API key, admins |
 | POST | [`/api/admin/mirrors/{mirror_id}/sync`](#post-apiadminmirrorsmirror_idsync) | Bring a mirror up to date now | browser session or API key, admins |
+| GET | [`/api/admin/shared-library`](#get-apiadminshared-library) | The shared library's hub account | browser session or API key, admins |
+| POST | [`/api/admin/shared-library`](#post-apiadminshared-library) | Turn the shared library on or off | browser session or API key, admins |
 | GET | [`/api/admin/theme-defaults`](#get-apiadmintheme-defaults) | Default themes | browser session or API key, admins |
 | POST | [`/api/admin/theme-defaults`](#post-apiadmintheme-defaults) | Replace the default themes | browser session or API key, admins |
 | GET | [`/api/admin/users`](#get-apiadminusers) | List users | browser session or API key, admins |
@@ -1535,6 +1537,45 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `mirror` | [`Mirror`](#mirror) or null | yes |  |  |
+
+### GET /api/admin/shared-library
+
+The shared library's hub account
+
+Which account, if any, is the shared library's hub. Off (0) by default.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| MCP tool | [`admin_get_shared_library`](mcp.md#admin_get_shared_library) |
+| Errors | 401, 403, 429, 503 |
+
+**Reply 200**: Success
+
+[`SharedLibrary`](#sharedlibrary).
+
+### POST /api/admin/shared-library
+
+Turn the shared library on or off
+
+Makes user_id the shared library's hub, or turns it off with 0. Every other enabled person's account (not the owner) is then mirrored with the hub, two-way, within about a minute, and what reaches the hub goes on to everyone else, so the instance keeps one library. Only the owner, or an instance admin, may change it. Turning it off or changing the hub leaves the mirrors already made; end them on the Users screen if wanted.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| MCP tool | [`admin_set_shared_library`](mcp.md#admin_set_shared_library) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `user_id` | integer | yes | at least 0 | The account to make the shared library's hub, or 0 for none. |
+
+**Reply 200**: Success
+
+[`SharedLibrary`](#sharedlibrary).
 
 ### GET /api/admin/theme-defaults
 
@@ -6617,6 +6658,13 @@ One of these:
 | `stale` | boolean | yes |  |  |
 | `version` | string | yes |  | Send it back when saving: a changed file is refused with a 409. |
 | `writable` | boolean | yes |  |  |
+
+### SharedLibrary
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `opted_out` | array of integer | yes |  | Accounts whose hub mirror an admin deleted; they are left out until the hub changes. |
+| `user_id` | integer | yes |  | The hub account, or 0 when the shared library is off. |
 
 ### SignIn
 

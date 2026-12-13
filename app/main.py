@@ -34,6 +34,7 @@ from app.jobs import runner as media_jobs
 from app.jobs import scheduler
 from app.models import media_ready, playlists, sources, suggestions, titles, views
 from app.models import media_user_data  # noqa: F401 -- registers MediaTracker's parts of a copy and a mirror
+from app.models import library_hub  # also lets the shared library's hub fan mirrored records out
 from app.providers import compat, net
 from app.reference import images, imdb, imdb_genres
 from app.reference import paths as reference_paths
@@ -147,6 +148,9 @@ def build_app(
     # MediaTracker's own purge runs the same way: once in each database, so
     # one instance failing does not stop the others.
     registry.register("purge-media", housekeeping.HOUR_SECONDS, housekeeping.per_scope(manager, lambda store: purge_media(store, settings)))
+    # The shared library (optional): every account gets its mirror with the
+    # hub, if the instance has one. See app/models/library_hub.py.
+    registry.register("shared-library", housekeeping.MIRROR_SECONDS, housekeeping.per_scope(manager, library_hub.ensure_job))
     # Nudges open pages when something they show changes. See app/core/changes.
     notifier = changes.Notifier(CHANGES_LIMIT)
     # One live-tail hub per scope, so a page hears only its own log.

@@ -164,6 +164,8 @@ const Api = {
   createMirror( fromUserId , toUserId , twoWay , onNameClash ) {
     return this.post( "/api/admin/mirrors" , { from_user_id: fromUserId , to_user_id: toUserId , two_way: twoWay , on_name_clash: onNameClash } );
   },
+  sharedLibrary()              { return this.request( "/api/admin/shared-library" ); },
+  setSharedLibrary( userId )   { return this.post( "/api/admin/shared-library" , { user_id: userId } ); },
   syncMirror( mirrorId )       { return this.post( "/api/admin/mirrors/" + encodeURIComponent( mirrorId ) + "/sync" ); },
   deleteMirror( mirrorId , removeCopies ) {
     return this.post( "/api/admin/mirrors/" + encodeURIComponent( mirrorId ) + "/delete" , { remove_copies: removeCopies } );

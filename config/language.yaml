@@ -464,6 +464,23 @@ mirrors:
   clash_skip_option: "Skip it"
   created_toast: "Mirror added."
 
+# The shared library card on an admin's Users screen (static/js/mirrors.js):
+# one account every other account is mirrored with, two-way. {name} is an
+# account's display name, {names} several, joined with commas.
+shared_library:
+  heading: "Shared library"
+  description: "Off by default. Pick one account as the shared library and every other person's account is kept in step with it, both ways: what anyone marks, rates or adds to a playlist reaches everyone within about a minute. The owner is never included."
+  off: "Off: everyone keeps their own library."
+  current: "On: everyone is mirrored with {name}."
+  opted_out: "Left out, because their shared library mirror was deleted: {names}"
+  change_button: "Change"
+  change_heading: "Shared library"
+  change_submit: "Save"
+  hub_label: "Shared library account"
+  hub_help: "Turning it off or picking someone else keeps the mirrors already made; delete them from an account's Mirrors if wanted."
+  none_option: "None (off)"
+  saved_toast: "Shared library saved."
+
 # What an invite link opens (/join/...). Nothing is created until a button
 # is pressed. {label} is the link's label, {name} the name typed or picked.
 join:

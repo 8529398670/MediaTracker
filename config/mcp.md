@@ -27,6 +27,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_delete_mirror`](#admin_delete_mirror) | [`POST /api/admin/mirrors/{mirror_id}/delete`](api.md#post-apiadminmirrorsmirror_iddelete) | admin keys | End a mirror (admin) |
 | [`admin_delete_user`](#admin_delete_user) | [`POST /api/admin/users/{user_id}/delete`](api.md#post-apiadminusersuser_iddelete) | admin keys | Delete an account (admin) |
 | [`admin_delete_user_bulk`](#admin_delete_user_bulk) | [`POST /api/bulk/admin/users/delete`](api.md#post-apibulkadminusersdelete) | admin keys | Delete an account, for many at once (admin) |
+| [`admin_get_shared_library`](#admin_get_shared_library) | [`GET /api/admin/shared-library`](api.md#get-apiadminshared-library) | admin keys | The shared library's hub account (admin) |
 | [`admin_get_theme_defaults`](#admin_get_theme_defaults) | [`GET /api/admin/theme-defaults`](api.md#get-apiadmintheme-defaults) | admin keys | Default themes (admin) |
 | [`admin_list_invite_links`](#admin_list_invite_links) | [`GET /api/admin/invite-links`](api.md#get-apiadmininvite-links) | admin keys | List invite links (admin) |
 | [`admin_list_mirrors`](#admin_list_mirrors) | [`GET /api/admin/mirrors`](api.md#get-apiadminmirrors) | admin keys | Mirrors between accounts (admin) |
@@ -48,6 +49,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_revoke_user_session_bulk`](#admin_revoke_user_session_bulk) | [`POST /api/bulk/admin/users/sessions/revoke`](api.md#post-apibulkadminuserssessionsrevoke) | admin keys | Sign out one of an account's devices, for many at once (admin) |
 | [`admin_revoke_view_link`](#admin_revoke_view_link) | [`POST /api/admin/users/{user_id}/view-links/{link_id}/revoke`](api.md#post-apiadminusersuser_idview-linkslink_idrevoke) | admin keys | Stop an account's view link (admin) |
 | [`admin_set_invite_link_limits`](#admin_set_invite_link_limits) | [`POST /api/admin/invite-links/{link_id}/limits`](api.md#post-apiadmininvite-linkslink_idlimits) | admin keys | Change an invite link's places and expiry (admin) |
+| [`admin_set_shared_library`](#admin_set_shared_library) | [`POST /api/admin/shared-library`](api.md#post-apiadminshared-library) | admin keys | Turn the shared library on or off (admin) |
 | [`admin_set_theme_defaults`](#admin_set_theme_defaults) | [`POST /api/admin/theme-defaults`](api.md#post-apiadmintheme-defaults) | admin keys | Replace the default themes (admin) |
 | [`admin_set_user_disabled`](#admin_set_user_disabled) | [`POST /api/admin/users/{user_id}/disabled`](api.md#post-apiadminusersuser_iddisabled) | admin keys | Disable or enable a user (admin) |
 | [`admin_set_user_disabled_bulk`](#admin_set_user_disabled_bulk) | [`POST /api/bulk/admin/users/disabled`](api.md#post-apibulkadminusersdisabled) | admin keys | Disable or enable a user, for many at once (admin) |
@@ -427,6 +429,21 @@ Runs admin_delete_user once per item: items holds each call's arguments, shared 
 | `items[].user_id` | integer | yes | at least 1 | The account's id, from GET /api/admin/users (admin_list_users over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
 
+## admin_get_shared_library
+
+Which account, if any, is the shared library's hub. Off (0) by default.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/admin/shared-library`](api.md#get-apiadminshared-library) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## admin_get_theme_defaults
 
 The theme list everyone without their own list sees. themes is null while the built-in ones apply.
@@ -792,6 +809,22 @@ Set how many people the link may take in (never fewer than have joined) and, whe
 | `days` | integer or null | no | 1 to 365 | Counted from now. Leave out to keep the expiry. |
 | `link_id` | string | yes |  | The link's id, from GET /api/admin/invite-links (admin_list_invite_links over MCP). |
 | `max_uses` | integer | yes | 1 to 1000 | Not fewer than have joined. |
+
+## admin_set_shared_library
+
+Makes user_id the shared library's hub, or turns it off with 0. Every other enabled person's account (not the owner) is then mirrored with the hub, two-way, within about a minute, and what reaches the hub goes on to everyone else, so the instance keeps one library. Only the owner, or an instance admin, may change it. Turning it off or changing the hub leaves the mirrors already made; end them on the Users screen if wanted.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/admin/shared-library`](api.md#post-apiadminshared-library) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `user_id` | integer | yes | at least 0 | The account to make the shared library's hub, or 0 for none. |
 
 ## admin_set_theme_defaults
 

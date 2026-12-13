@@ -14,7 +14,8 @@ from app.apidocs import ADMIN, PATH, QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.core.logs import KIND_ADMIN
 from app.core.security import actor_from
-from app.models import mirrors, user_data
+from app.models import library_hub, mirrors, user_data
+from app.models.users import OwnerRequiredError, owner_id_tx
 from app.routes.helpers import DateTime, Refused, act_on_refusals, get_store
 from app.routes.logs import audit
 from app.routes.user_data import UserDataNotCopied
@@ -158,8 +159,68 @@ def delete_mirror(request: Request, body: DeleteMirror) -> DeleteMirrorReply:
     """Ends a mirror."""
     with mirror_refusals("end a mirror of"):
         mirror, removed = mirrors.delete_mirror(get_store(request), body.mirror_id, body.remove_copies, actor_from(request).user.id)
+    # A shared library mirror an admin ends stays ended (library_hub.py).
+    library_hub.note_mirror_deleted(get_store(request), mirror)
     audit(request, KIND_ADMIN, "mirror deleted", {
         "mirror_id": mirror.id, "from_user_id": mirror.from_user_id, "to_user_id": mirror.to_user_id,
         "remove_copies": body.remove_copies, "removed": removed,
     })
     return DeleteMirrorReply(ok=True, removed=removed)
+
+
+# ---------------------------------------------------------------------------
+# the shared library (MediaTracker, app/models/library_hub.py)
+# ---------------------------------------------------------------------------
+
+
+class SetSharedLibrary(RequestType):
+    user_id: Annotated[int, Meta(ge=0, description="The account to make the shared library's hub, or 0 for none.", extra={"error": "invalid user id"})]
+
+
+class SharedLibraryReply(Reply):
+    api_name: ClassVar[str] = "SharedLibrary"
+    api_doc: ClassVar[str] = "The shared library: the hub account every other account is mirrored with, two-way, or 0 for none."
+    user_id: Annotated[int, Meta(description="The hub account, or 0 when the shared library is off.")]
+    opted_out: Annotated[list[int], Meta(description="Accounts whose hub mirror an admin deleted; they are left out until the hub changes.")]
+
+
+def shared_library_row(setting: library_hub.HubSetting) -> SharedLibraryReply:
+    return SharedLibraryReply(user_id=setting.user_id, opted_out=sorted(set(setting.opted_out)))
+
+
+@route(
+    "GET /api/admin/shared-library", summary="The shared library's hub account", tag="Admin", role=ADMIN,
+    description="Which account, if any, is the shared library's hub. Off (0) by default.",
+    mcp="admin_get_shared_library",
+)
+def get_shared_library(request: Request) -> SharedLibraryReply:
+    """The hub, or 0."""
+    return shared_library_row(library_hub.get(get_store(request)))
+
+
+@route(
+    "POST /api/admin/shared-library", summary="Turn the shared library on or off", tag="Admin", role=ADMIN,
+    errors=(400, 403, 404),
+    description="Makes user_id the shared library's hub, or turns it off with 0. Every other enabled "
+    "person's account (not the owner) is then mirrored with the hub, two-way, within about a minute, and "
+    "what reaches the hub goes on to everyone else, so the instance keeps one library. Only the owner, or an "
+    "instance admin, may change it. Turning it off or changing the hub leaves the mirrors already made; end "
+    "them on the Users screen if wanted.",
+    mcp="admin_set_shared_library",
+)
+def set_shared_library(request: Request, body: SetSharedLibrary) -> SharedLibraryReply:
+    """Sets or clears the hub."""
+    actor = actor_from(request).user
+    store = get_store(request)
+    with act_on_refusals("change the shared library of"):
+        with store.transaction() as tx:
+            if actor.id != owner_id_tx(tx) and not actor.is_instance_admin:
+                raise OwnerRequiredError()
+            try:
+                setting = library_hub.set_hub_tx(tx, body.user_id)
+            except library_hub.HubNoSuchUserError:
+                raise Refused(404, "no such user") from None
+            except library_hub.HubNotEligibleError as refusal:
+                raise Refused(400, str(refusal)) from None
+    audit(request, KIND_ADMIN, "shared library set", {"user_id": setting.user_id})
+    return shared_library_row(setting)

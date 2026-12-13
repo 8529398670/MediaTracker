@@ -29,7 +29,7 @@ from pathlib import Path
 from app.core import bootstrap, config, db, instances, restore_instance, rotate, server_lock
 from app.core import backup
 from app.core import logs
-from app.models import credentials, login_tokens, users
+from app.models import credentials, library_hub, login_tokens, users
 from app.models import api_keys
 from app.models import portal
 from app.models import invite_links
@@ -54,6 +54,10 @@ Usage:
   reset-2fa       --user-id 3           take two-factor sign-in off an account
   delete-user     --user-id 3 --yes     remove the account and everything it held
   transfer-owner  --user-id 3           make another enabled admin the owner
+  shared-library  --name "Lib" | --user-id 3 | --off  [--move-seat-library] [--uses 5|unlimited] [--expires 7d|never]
+                                        pick (or make, as an admin) the account every other
+                                        account is mirrored with, two-way; --move-seat-library
+                                        first hands it what the owner's seat keeps for itself
   list-keys       [--user-id 3]         API keys, whose they are, when last used
   create-key      --user-id 3 --name "CI" [--role admin|user|viewer] [--days 90]
   revoke-key      --key-id abc123       kill one API key now, keep its record
@@ -186,6 +190,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = commands.add_parser("transfer-owner", help="make another enabled admin the owner")
     p.add_argument("--user-id", type=int, required=True)
+
+    p = commands.add_parser("shared-library", help="the account everyone is mirrored with (off by default)")
+    which = p.add_mutually_exclusive_group(required=True)
+    which.add_argument("--name", help="make a new admin account with this name and print its login link")
+    which.add_argument("--user-id", type=int, help="use an existing account")
+    which.add_argument("--off", action="store_true", help="turn the shared library off")
+    p.add_argument("--move-seat-library", action="store_true",
+                   help="move the owner seat's states, playlists, suggestions, views, verdicts and prefs to it")
+    add_link_arguments(p)
 
     p = commands.add_parser("list-keys", help="API keys, whose they are, when last used")
     p.add_argument("--user-id", type=int, default=None, help="only this user's keys (default: everyone's)")
@@ -359,6 +372,7 @@ def run(arguments: list[str]) -> None:
                 "reset-2fa": command_reset_two_factor,
                 "delete-user": command_delete_user,
                 "transfer-owner": command_transfer_owner,
+                "shared-library": command_shared_library,
                 "list-keys": command_list_keys,
                 "create-key": command_create_key,
                 "portal-connect": command_portal_connect,
@@ -527,6 +541,47 @@ def command_transfer_owner(store: db.Store, cfg: config.Config, args: argparse.N
     if user is None:
         raise ManageError(f"no user with id {args.user_id}")
     print(f"user #{user.id} ({user.display_name}) is now the owner")
+
+
+def command_shared_library(store: db.Store, cfg: config.Config, args: argparse.Namespace) -> None:
+    """Sets the shared library's hub (app/models/library_hub.py), making the
+    account first with --name, and with --move-seat-library hands it what the
+    instance's owner seat keeps. All in one transaction; the login link for a
+    new account comes after."""
+    if store.scope == instances.CONTROL_SCOPE:
+        raise ManageError("the shared library is an instance's: give --instance <id>, or none when there is one")
+    if args.name is not None and not users.valid_display_name(args.name):
+        raise ManageError("--name must be 1-80 characters")
+    created: users.User | None = None
+    with store.transaction() as tx:
+        if args.off:
+            library_hub.set_hub_tx(tx, 0)
+            print("shared library is off; mirrors already made stay until deleted")
+            return
+        if args.name is not None:
+            created = users.create_user_tx(tx, args.name, users.ROLE_ADMIN)
+            hub_id = created.id
+        else:
+            hub_id = args.user_id
+        try:
+            library_hub.set_hub_tx(tx, hub_id)
+        except library_hub.HubNoSuchUserError:
+            raise ManageError(f"no user with id {hub_id}") from None
+        except library_hub.HubNotEligibleError as error:
+            raise ManageError(str(error)) from None
+        if args.move_seat_library:
+            seat_id = users.owner_id_tx(tx)
+            if seat_id is None:
+                raise ManageError("this instance has no owner seat")
+            moved = library_hub.move_library_tx(tx, seat_id, hub_id)
+            print(
+                f"moved the owner seat's library to #{hub_id}: {moved.states} states, {moved.playlists} playlists, "
+                f"{moved.suggestions} suggestion lists, {moved.views} views, {moved.verdicts} verdicts, {moved.prefs} prefs"
+            )
+    print(f"user #{hub_id} is the shared library; every other account is mirrored with it within a minute")
+    if created is not None:
+        credential, info = login_tokens.issue_login_link(store, created.id, link_options(cfg, args))
+        bootstrap.print_login_link(cfg, f"{created.role} #{created.id} {created.display_name!r}", credential, info)
 
 
 def command_create_invite(store: db.Store, cfg: config.Config, args: argparse.Namespace) -> None:

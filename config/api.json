@@ -1627,6 +1627,27 @@
         ],
         "type": "object"
       },
+      "SharedLibrary": {
+        "description": "The shared library: the hub account every other account is mirrored with, two-way, or 0 for none.",
+        "properties": {
+          "opted_out": {
+            "description": "Accounts whose hub mirror an admin deleted; they are left out until the hub changes.",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "user_id": {
+            "description": "The hub account, or 0 when the shared library is off.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opted_out",
+          "user_id"
+        ],
+        "type": "object"
+      },
       "SignIn": {
         "description": "Either the sign-in finished, or a two-factor code is needed: send it with the challenge to /api/login/two-factor.",
         "oneOf": [
@@ -5421,6 +5442,121 @@
           }
         ],
         "summary": "Bring a mirror up to date now",
+        "tags": [
+          "Admin"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/admin/shared-library": {
+      "get": {
+        "description": "Which account, if any, is the shared library's hub. Off (0) by default.",
+        "operationId": "get_api_admin_shared_library",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLibrary"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "The shared library's hub account",
+        "tags": [
+          "Admin"
+        ],
+        "x-required-role": "admin"
+      },
+      "post": {
+        "description": "Makes user_id the shared library's hub, or turns it off with 0. Every other enabled person's account (not the owner) is then mirrored with the hub, two-way, within about a minute, and what reaches the hub goes on to everyone else, so the instance keeps one library. Only the owner, or an instance admin, may change it. Turning it off or changing the hub leaves the mirrors already made; end them on the Users screen if wanted.",
+        "operationId": "post_api_admin_shared_library",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "user_id": {
+                    "description": "The account to make the shared library's hub, or 0 for none.",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLibrary"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Turn the shared library on or off",
         "tags": [
           "Admin"
         ],

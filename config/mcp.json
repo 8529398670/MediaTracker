@@ -773,6 +773,24 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "The shared library's hub account (admin)"
+      },
+      "description": "Which account, if any, is the shared library's hub. Off (0) by default.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "admin_get_shared_library",
+      "route": "GET /api/admin/shared-library",
+      "title": "The shared library's hub account (admin)"
+    },
+    {
+      "adminOnly": true,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": true,
         "title": "Default themes (admin)"
       },
@@ -1563,6 +1581,33 @@
       "name": "admin_set_invite_link_limits",
       "route": "POST /api/admin/invite-links/{link_id}/limits",
       "title": "Change an invite link's places and expiry (admin)"
+    },
+    {
+      "adminOnly": true,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Turn the shared library on or off (admin)"
+      },
+      "description": "Makes user_id the shared library's hub, or turns it off with 0. Every other enabled person's account (not the owner) is then mirrored with the hub, two-way, within about a minute, and what reaches the hub goes on to everyone else, so the instance keeps one library. Only the owner, or an instance admin, may change it. Turning it off or changing the hub leaves the mirrors already made; end them on the Users screen if wanted.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "description": "The account to make the shared library's hub, or 0 for none.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "admin_set_shared_library",
+      "route": "POST /api/admin/shared-library",
+      "title": "Turn the shared library on or off (admin)"
     },
     {
       "adminOnly": true,
