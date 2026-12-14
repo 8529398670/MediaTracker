@@ -212,6 +212,7 @@ const DiscoverScreen = {
       ext_rating: inLibrary ? inLibrary.t.ext_rating || null : null,
       imdb_id: film.imdb || "",
       wiki_url: film.url || "",
+      watch_url: film.watch || "",
       // Apple TV ids are looked up for library titles only (appletv_job).
       apple_tv: inLibrary ? inLibrary.t.apple_tv || "" : "",
       poster: film.poster || "",

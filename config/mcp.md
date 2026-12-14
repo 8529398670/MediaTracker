@@ -81,7 +81,9 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`delete_type_bulk`](#delete_type_bulk) | [`POST /api/bulk/types/delete`](api.md#post-apibulktypesdelete) | any key | Delete a type, for many at once |
 | [`delete_view`](#delete_view) | [`POST /api/views/{view_id}/delete`](api.md#post-apiviewsview_iddelete) | any key | Delete a view |
 | [`delete_view_bulk`](#delete_view_bulk) | [`POST /api/bulk/views/delete`](api.md#post-apibulkviewsdelete) | any key | Delete a view, for many at once |
+| [`delete_web_list`](#delete_web_list) | [`POST /api/discover/lists/{list_id}/delete`](api.md#post-apidiscoverlistslist_iddelete) | admin keys | Remove a web list (admin) |
 | [`discover_add`](#discover_add) | [`POST /api/discover/add`](api.md#post-apidiscoveradd) | any key | Add a Discover film |
+| [`discover_direct_link`](#discover_direct_link) | [`GET /api/discover/direct`](api.md#get-apidiscoverdirect) | any key | Where a RetroFlix film plays from |
 | [`discover_facts`](#discover_facts) | [`GET /api/discover/facts`](api.md#get-apidiscoverfacts) | any key | Discover film details |
 | [`discover_meta`](#discover_meta) | [`GET /api/discover/meta`](api.md#get-apidiscovermeta) | any key | Discover catalogue |
 | [`discover_search`](#discover_search) | [`GET /api/discover`](api.md#get-apidiscover) | any key | Search Discover |
@@ -93,6 +95,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_vocab`](#get_vocab) | [`GET /api/vocab`](api.md#get-apivocab) | any key | Library vocabulary |
 | [`import_items`](#import_items) | [`POST /api/import/items`](api.md#post-apiimportitems) | any key | Import titles |
 | [`import_parse`](#import_parse) | [`POST /api/import/parse`](api.md#post-apiimportparse) | any key | Read an import |
+| [`import_web_list`](#import_web_list) | [`POST /api/discover/lists`](api.md#post-apidiscoverlists) | admin keys | Import a web list (admin) |
 | [`jobs_status`](#jobs_status) | [`GET /api/jobs`](api.md#get-apijobs) | any key | Background jobs |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`list_duplicates`](#list_duplicates) | [`GET /api/dupes`](api.md#get-apidupes) | any key | Possible duplicates |
@@ -103,12 +106,14 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
 | [`list_types`](#list_types) | [`GET /api/types`](api.md#get-apitypes) | any key | Media types |
 | [`list_views`](#list_views) | [`GET /api/views`](api.md#get-apiviews) | any key | Saved views |
+| [`list_web_lists`](#list_web_lists) | [`GET /api/discover/lists`](api.md#get-apidiscoverlists) | any key | Imported web lists |
 | [`lookup`](#lookup) | [`POST /api/resolve`](api.md#post-apiresolve) | any key | Look titles up |
 | [`merge_titles`](#merge_titles) | [`POST /api/titles/{title_id}/merge`](api.md#post-apititlestitle_idmerge) | any key | Merge duplicates |
 | [`merge_titles_bulk`](#merge_titles_bulk) | [`POST /api/bulk/titles/merge`](api.md#post-apibulktitlesmerge) | any key | Merge duplicates, for many at once |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`move_in_playlist`](#move_in_playlist) | [`POST /api/playlists/{playlist_id}/move`](api.md#post-apiplaylistsplaylist_idmove) | any key | Move within a playlist |
 | [`move_suggestion`](#move_suggestion) | [`POST /api/suggestions/{list_id}/move`](api.md#post-apisuggestionslist_idmove) | any key | Move a suggestion |
+| [`refresh_web_list`](#refresh_web_list) | [`POST /api/discover/lists/{list_id}/refresh`](api.md#post-apidiscoverlistslist_idrefresh) | admin keys | Fetch a web list again (admin) |
 | [`remove_from_playlist`](#remove_from_playlist) | [`POST /api/playlists/{playlist_id}/remove`](api.md#post-apiplaylistsplaylist_idremove) | any key | Remove from a playlist |
 | [`remove_suggestions`](#remove_suggestions) | [`POST /api/suggestions/{list_id}/remove`](api.md#post-apisuggestionslist_idremove) | any key | Remove suggestions |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
@@ -1421,6 +1426,22 @@ Runs delete_view once per item: items holds each call's arguments, shared the ar
 | `items[].view_id` | integer | yes | at least 1 | A view's id, from GET /api/views. |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
 
+## delete_web_list
+
+Forget an imported list and take its films out of Discover (films other lists or Wikipedia also name stay). Titles already added to the library are not touched.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/discover/lists/{list_id}/delete`](api.md#post-apidiscoverlistslist_iddelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `list_id` | string | yes |  | A list's id, from GET /api/discover/lists. |
+
 ## discover_add
 
 Add a film from Discover (the film object as it was given) to the library, with its Wikipedia details. status: watched for Seen it, or leave it out for no list. Refused with 409 possible_duplicate and the dupes unless force is true. A possible duplicate answers created: false with possible_duplicates instead.
@@ -1439,6 +1460,22 @@ Add a film from Discover (the film object as it was given) to the library, with 
 | `force` | boolean | no |  | Add it even if it looks like a title the library has. |
 | `status` | string or null | no |  | watched for Seen it; leave out for no list. |
 | `user` | integer or null | no | at least 1 | Whose lists: a user id, for an admin or someone given Showing. Default: your own. |
+
+## discover_direct_link
+
+The archive.org video file and page behind a RetroFlix film page, read once and remembered.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/discover/direct`](api.md#get-apidiscoverdirect) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `url` | string | no |  | A RetroFlix film page (https://retroflix.org/watch/...). |
 
 ## discover_facts
 
@@ -1648,6 +1685,23 @@ Read a pasted list or a file's text (format auto, outline, csv or json) into row
 | `text` | string | yes |  | A pasted list, or a file's text. |
 | `type` | string | no | default `movie` | The type id titles without one get. Default movie. |
 
+## import_web_list
+
+Add a RetroFlix list page and fetch every page of it in the background, then merge its films into the Discover catalogue. A list already imported is fetched again.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/discover/lists`](api.md#post-apidiscoverlists) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `label` | string | no |  | A name for it; the page's own heading when left out. |
+| `url` | string | yes |  | A RetroFlix list page, such as https://retroflix.org/genre/romance/. |
+
 ## jobs_status
 
 What the server is doing in the background (filling in titles, IMDb ratings, the catalogue), the poster cache, and whether lookups are on.
@@ -1810,6 +1864,21 @@ A person's saved views: a named query on the library or Discover screen, in thei
 |---|---|---|---|---|
 | `user` | integer or null | no | at least 1 | Whose lists: a user id, for an admin or someone given Showing. Default: your own. |
 
+## list_web_lists
+
+The film lists imported from other sites (RetroFlix genre, year and collection pages). Each is a Discover topic: GET /api/discover?topic=<id>.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/discover/lists`](api.md#get-apidiscoverlists) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## lookup
 
 Identify names, names and years, or links with the configured providers, and say whether the library already has each. Writes nothing. Counts against the per-person lookup allowance (providers.lookups_per_minute); 503 lookups_off while the network is off.
@@ -1919,6 +1988,22 @@ Move one item to position; the rest renumber. Returns the items before.
 | `position` | integer | yes | at least 1 | 1-based. |
 | `ref` | string | yes |  | An item's ref: a title id, or cat:<film key>. |
 | `user` | integer or null | no | at least 1 | Whose lists: a user id, for an admin or someone given Showing. Default: your own. |
+
+## refresh_web_list
+
+Fetch every page of an imported list again, in the background.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/discover/lists/{list_id}/refresh`](api.md#post-apidiscoverlistslist_idrefresh) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `list_id` | string | yes |  | A list's id, from GET /api/discover/lists. |
 
 ## remove_from_playlist
 

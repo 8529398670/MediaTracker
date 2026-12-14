@@ -82,7 +82,9 @@ const Card = {
     // Details, which carries every other button (Vocab.detailsButtons). A
     // Discover film not in the library has no Details, so its More opens a
     // row of its own buttons on the card instead.
-    const footer = this.buttonRow( "card-footer media-actions" , Vocab.mainButtons() , row );
+    const faceLinks = Vocab.mainButtons();
+    const free = Vocab.watchUrl( t ) ? Vocab.FREE_BUTTONS.filter( ( id ) => faceLinks.indexOf( id ) < 0 ) : [];
+    const footer = this.buttonRow( "card-footer media-actions" , faceLinks.concat( free ) , row );
     const faceWatch = this.watchButton( row , "media-watch-face" );
     if ( faceWatch ) footer.insertBefore( faceWatch , footer.firstChild );
     article.appendChild( footer );
@@ -377,6 +379,14 @@ const Card = {
         },
         children: [ this.icon( def.icon ) , Dom.el( "span" , { class: "btn-label" , text: text } ) ],
       } );
+      if ( id === "direct" ) {
+        link.addEventListener( "click" , ( event ) => {
+          if ( t.direct_url ) return;
+          event.preventDefault();
+          event.stopPropagation();
+          Vocab.openDirect( t ).then( () => { if ( t.direct_url ) link.href = t.direct_url; } );
+        } );
+      }
       return link;
     }
     const on = this.active( id , row );

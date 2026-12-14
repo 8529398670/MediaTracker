@@ -3344,7 +3344,12 @@ Refused: this server keeps no sessions
 |---|---|---|---|
 | GET | [`/api/discover`](#get-apidiscover) | Search Discover | browser session or API key, anyone signed in |
 | POST | [`/api/discover/add`](#post-apidiscoveradd) | Add a Discover film | browser session or API key, anyone signed in |
+| GET | [`/api/discover/direct`](#get-apidiscoverdirect) | Where a RetroFlix film plays from | browser session or API key, anyone signed in |
 | GET | [`/api/discover/facts`](#get-apidiscoverfacts) | Discover film details | browser session or API key, anyone signed in |
+| GET | [`/api/discover/lists`](#get-apidiscoverlists) | Imported web lists | browser session or API key, anyone signed in |
+| POST | [`/api/discover/lists`](#post-apidiscoverlists) | Import a web list | browser session or API key, admins |
+| POST | [`/api/discover/lists/{list_id}/delete`](#post-apidiscoverlistslist_iddelete) | Remove a web list | browser session or API key, admins |
+| POST | [`/api/discover/lists/{list_id}/refresh`](#post-apidiscoverlistslist_idrefresh) | Fetch a web list again | browser session or API key, admins |
 | GET | [`/api/discover/meta`](#get-apidiscovermeta) | Discover catalogue | browser session or API key, anyone signed in |
 | POST | [`/api/discover/verdict`](#post-apidiscoververdict) | Skip a Discover film | browser session or API key, anyone signed in |
 
@@ -3427,6 +3432,31 @@ Add a film from Discover (the film object as it was given) to the library, with 
 | `state` | object | yes |  |  |
 | `title` | object | yes |  |  |
 
+### GET /api/discover/direct
+
+Where a RetroFlix film plays from
+
+The archive.org video file and page behind a RetroFlix film page, read once and remembered.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`discover_direct_link`](mcp.md#discover_direct_link) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `url` | query | string | no |  | A RetroFlix film page (https://retroflix.org/watch/...). |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `file` | string | yes |  | The video file on archive.org, or empty. |
+| `item` | string | yes |  | The film's archive.org page, or empty. |
+
 ### GET /api/discover/facts
 
 Discover film details
@@ -3448,6 +3478,118 @@ Plot, cast and poster for up to 60 catalogue films, by article name (a film's ur
 **Reply 200**: Success
 
 An empty object.
+
+### GET /api/discover/lists
+
+Imported web lists
+
+The film lists imported from other sites (RetroFlix genre, year and collection pages). Each is a Discover topic: GET /api/discover?topic=<id>.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_web_lists`](mcp.md#list_web_lists) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `harvest` | object | yes |  | The catalogue job: running, done, total, current, note. |
+| `lists` | array of object | yes |  | Each imported list: id (its topic id), url, label, films, pages, addedAt, fetchedAt. |
+| `started` | boolean | no |  | Whether this call started a download (false while the catalogue job was already busy). |
+
+### POST /api/discover/lists
+
+Import a web list
+
+Add a RetroFlix list page and fetch every page of it in the background, then merge its films into the Discover catalogue. A list already imported is fetched again.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| MCP tool | [`import_web_list`](mcp.md#import_web_list) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `label` | string | no |  | A name for it; the page's own heading when left out. |
+| `url` | string | yes |  | A RetroFlix list page, such as https://retroflix.org/genre/romance/. |
+
+**Reply 201**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `harvest` | object | yes |  | The catalogue job: running, done, total, current, note. |
+| `lists` | array of object | yes |  | Each imported list: id (its topic id), url, label, films, pages, addedAt, fetchedAt. |
+| `started` | boolean | no |  | Whether this call started a download (false while the catalogue job was already busy). |
+
+### POST /api/discover/lists/{list_id}/delete
+
+Remove a web list
+
+Forget an imported list and take its films out of Discover (films other lists or Wikipedia also name stay). Titles already added to the library are not touched.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| MCP tool | [`delete_web_list`](mcp.md#delete_web_list) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `list_id` | path | string | yes |  | A list's id, from GET /api/discover/lists. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `harvest` | object | yes |  | The catalogue job: running, done, total, current, note. |
+| `lists` | array of object | yes |  | Each imported list: id (its topic id), url, label, films, pages, addedAt, fetchedAt. |
+| `started` | boolean | no |  | Whether this call started a download (false while the catalogue job was already busy). |
+
+### POST /api/discover/lists/{list_id}/refresh
+
+Fetch a web list again
+
+Fetch every page of an imported list again, in the background.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| MCP tool | [`refresh_web_list`](mcp.md#refresh_web_list) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `list_id` | path | string | yes |  | A list's id, from GET /api/discover/lists. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `harvest` | object | yes |  | The catalogue job: running, done, total, current, note. |
+| `lists` | array of object | yes |  | Each imported list: id (its topic id), url, label, films, pages, addedAt, fetchedAt. |
+| `started` | boolean | no |  | Whether this call started a download (false while the catalogue job was already busy). |
 
 ### GET /api/discover/meta
 

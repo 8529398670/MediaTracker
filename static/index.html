@@ -374,6 +374,10 @@
                 <button id="discover-sort-button" class="btn btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"></button>
                 <div id="discover-sort-menu" class="dropdown-menu dropdown-menu-end sort-menu p-3"></div>
               </div>
+              <button id="discover-weblists-button" class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#weblists-modal" hidden>
+                <i class="bi bi-cloud-download" aria-hidden="true"></i>
+                <span class="btn-label" data-i18n="weblists.button"></span>
+              </button>
               <div class="btn-group" role="group" data-i18n-attr="aria-label:customize.layout">
                 <button class="btn btn-outline-secondary" type="button" data-discover-layout="grid" data-i18n-attr="title:customize.layout_grid,aria-label:customize.layout_grid"><i class="bi bi-grid-3x2-gap" aria-hidden="true"></i></button>
                 <button class="btn btn-outline-secondary" type="button" data-discover-layout="list" data-i18n-attr="title:customize.layout_list,aria-label:customize.layout_list"><i class="bi bi-view-list" aria-hidden="true"></i></button>
@@ -1720,6 +1724,28 @@
     </div>
   </div>
 
+  <!-- Discover's imported web lists (RetroFlix); see screens/weblists.js. -->
+  <div id="weblists-modal" class="modal fade" tabindex="-1" aria-labelledby="weblists-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="weblists-title" class="modal-title h5" data-i18n="weblists.title"></h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" data-i18n-attr="aria-label:nav.close"></button>
+        </div>
+        <div class="modal-body d-flex flex-column gap-3">
+          <p class="small text-body-secondary mb-0" data-i18n="weblists.help"></p>
+          <form id="weblists-form" class="input-group">
+            <input id="weblists-url" class="form-control" type="url" required autocomplete="off" spellcheck="false" placeholder="https://retroflix.org/genre/romance/" data-i18n-attr="aria-label:weblists.url" />
+            <button class="btn btn-primary" type="submit" data-i18n="weblists.import"></button>
+          </form>
+          <div id="weblists-status" class="small text-body-secondary" hidden></div>
+          <ul id="weblists-list" class="list-group"></ul>
+          <p id="weblists-empty" class="small text-body-secondary mb-0" data-i18n="weblists.empty" hidden></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- A small form in a dialog: see Dom.form, which fills it in. -->
   <div id="form-modal" class="modal fade" tabindex="-1" aria-labelledby="form-modal-title" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
@@ -1792,6 +1818,7 @@
   <script src="/js/screens/dupes.js"></script>
   <script src="/js/screens/porting.js"></script>
   <script src="/js/screens/discover.js"></script>
+  <script src="/js/screens/weblists.js"></script>
   <script src="/js/screens/jobs.js"></script>
   <script src="/js/screens/playlists.js"></script>
   <script src="/js/screens/suggestions.js"></script>

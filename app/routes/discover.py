@@ -13,11 +13,11 @@ import msgspec
 from msgspec import UNSET, Meta
 from starlette.requests import Request
 
-from app.apidocs import QUERY, Reply, route
+from app.apidocs import ADMIN, PATH, QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.core.db import Store
 from app.core.security import actor_from
-from app.discover import catalogue, certs
+from app.discover import catalogue, certs, weblists
 from app.mcp.registry import Call
 from app.media import dupes, normalize
 from app.models import library_cache, verdicts
@@ -271,6 +271,14 @@ def attach_known_facts(films: list[dict[str, Any]]) -> None:
             film["rating"] = fact["rating"]
         if not film.get("runtime") and fact.get("runtime"):
             film["runtime"] = fact["runtime"]
+    # A film from an imported web list with no Wikipedia article (or no
+    # poster there) shows the list's own cover.
+    for film in films:
+        if film.get("cover") and not film.get("poster"):
+            film["poster"] = CACHE.path_for(film["cover"]) or ""
+            film["thumb"] = film.get("thumb") or film["cover"]
+            if not film.get("article"):
+                film["facts"] = True
 
 
 def facts_for(articles: list[str]) -> dict[str, Any]:
@@ -338,7 +346,8 @@ def film_fields(film: dict[str, Any]) -> dict[str, Any]:
         "catalogue_key": film.get("key") or "",
         "imdb_id": imdb_id or film.get("imdb") or "",
         "certification": film.get("rating") or "",
-        "poster_url": film.get("thumb") or "",
+        "poster_url": film.get("thumb") or film.get("cover") or "",
+        "links": [{"label": "RetroFlix", "url": film["watch"]}] if film.get("watch") else [],
         "source": "wikipedia",
     }
 
@@ -389,3 +398,116 @@ def add(request: Request, body: AddFilm) -> FilmAdded:
     if not result["created"]:
         raise Refused(409, "possible_duplicate", dupes=result["dupes"])
     return FilmAdded(created=True, title=result["title"], state=result["state"])
+
+
+# --------------------------------------------------------------------------
+# web lists: film lists from other sites (RetroFlix), imported as topics
+# --------------------------------------------------------------------------
+
+class WebLists(Reply, kw_only=True):
+    lists: Annotated[list[dict[str, Any]], Meta(description="Each imported list: id (its topic id), url, label, films, pages, addedAt, fetchedAt.")]
+    harvest: Annotated[dict[str, Any], Meta(description="The catalogue job: running, done, total, current, note.")]
+    started: Annotated[bool, Meta(description="Whether this call started a download (false while the catalogue job was already busy).")] = False
+
+
+def web_lists_reply(started: bool = False) -> WebLists:
+    state = catalogue.HARVESTER.status()
+    state.pop("coverage", None)
+    return WebLists(lists=weblists.load(), harvest=state, started=started)
+
+
+def start_download(list_id: str) -> bool:
+    if catalogue.HARVESTER.status().get("running"):
+        return False
+    return bool(catalogue.HARVESTER.start([], [], [], [list_id]).get("running"))
+
+
+@route(
+    "GET /api/discover/lists", summary="Imported web lists",
+    tag=TAG,
+    description="The film lists imported from other sites (RetroFlix genre, year and collection pages). "
+    "Each is a Discover topic: GET /api/discover?topic=<id>.",
+    mcp="list_web_lists", read_only=True,
+)
+def web_lists(request: Request) -> WebLists:
+    return web_lists_reply()
+
+
+class ImportList(RequestType, kw_only=True):
+    url: Annotated[str, Meta(description="A RetroFlix list page, such as https://retroflix.org/genre/romance/.")]
+    label: Annotated[str, Meta(description="A name for it; the page's own heading when left out.")] = ""
+
+
+@route(
+    "POST /api/discover/lists", summary="Import a web list",
+    tag=TAG, role=ADMIN, status=201, errors=(503,),
+    description="Add a RetroFlix list page and fetch every page of it in the background, then merge its "
+    "films into the Discover catalogue. A list already imported is fetched again.",
+    mcp="import_web_list",
+)
+def import_list(request: Request, body: ImportList) -> WebLists:
+    if not get_config(request).providers.network:
+        raise Refused(503, "lookups_off")
+    try:
+        entry = weblists.add(body.url, body.label)
+    except ValueError as error:
+        raise Refused(400, str(error)) from None
+    return web_lists_reply(start_download(entry["id"]))
+
+
+class ListPath(RequestType, kw_only=True):
+    list_id: Annotated[str, PATH, Meta(description="A list's id, from GET /api/discover/lists.")]
+
+
+@route(
+    "POST /api/discover/lists/{list_id}/refresh", summary="Fetch a web list again",
+    tag=TAG, role=ADMIN, errors=(404, 503),
+    description="Fetch every page of an imported list again, in the background.",
+    mcp="refresh_web_list",
+)
+def refresh_list(request: Request, body: ListPath) -> WebLists:
+    if not get_config(request).providers.network:
+        raise Refused(503, "lookups_off")
+    if not weblists.get(body.list_id):
+        raise Refused(404, "no such list")
+    return web_lists_reply(start_download(body.list_id))
+
+
+@route(
+    "POST /api/discover/lists/{list_id}/delete", summary="Remove a web list",
+    tag=TAG, role=ADMIN, errors=(404,),
+    description="Forget an imported list and take its films out of Discover (films other lists or "
+    "Wikipedia also name stay). Titles already added to the library are not touched.",
+    mcp="delete_web_list", destructive=True,
+)
+def delete_list(request: Request, body: ListPath) -> WebLists:
+    if not weblists.remove(body.list_id):
+        raise Refused(404, "no such list")
+    catalogue.rebuild()
+    return web_lists_reply()
+
+
+class DirectQuery(RequestType, kw_only=True):
+    url: Annotated[str, QUERY, Meta(description="A RetroFlix film page (https://retroflix.org/watch/...).")] = ""
+
+
+class DirectLink(Reply, kw_only=True):
+    file: Annotated[str, Meta(description="The video file on archive.org, or empty.")]
+    item: Annotated[str, Meta(description="The film's archive.org page, or empty.")]
+
+
+@route(
+    "GET /api/discover/direct", summary="Where a RetroFlix film plays from",
+    tag=TAG, errors=(404,),
+    description="The archive.org video file and page behind a RetroFlix film page, read once and "
+    "remembered.",
+    mcp="discover_direct_link", read_only=True,
+)
+def direct(request: Request, body: DirectQuery) -> DirectLink:
+    try:
+        link = weblists.direct_link(body.url)
+    except ValueError as error:
+        raise Refused(400, str(error)) from None
+    except RuntimeError:
+        raise Refused(404, "unreadable") from None
+    return DirectLink(file=link.get("file", ""), item=link.get("item", ""))

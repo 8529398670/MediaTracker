@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from app.discover import catalogue
+from app.discover import catalogue, weblists
 from app.jobs.runner import Job, register
 
 
@@ -50,16 +50,22 @@ class HarvestJob(WrappedJob):
     worker = catalogue.HARVESTER
 
     def extra(self, state: dict[str, Any]) -> dict[str, Any]:
-        return {"films": (state.get("coverage") or {}).get("films", 0), "scopes": ["recent", "all"]}
+        return {"films": (state.get("coverage") or {}).get("films", 0), "scopes": ["recent", "all", "retroflix"]}
 
     def start(self, scope: str = "recent", **_options: Any) -> bool:
-        """"recent": this year and last (what changes); "all": every year
-        and topic, which takes a while at Wikimedia's pace."""
+        """"recent": this year and last (what changes); "all": every year,
+        topic and imported web list, which takes a while at Wikimedia's pace;
+        "retroflix": the imported RetroFlix lists alone. "all" and "retroflix"
+        first add the lists the app ships with (weblists.DEFAULT_LISTS)."""
+        if scope == "retroflix":
+            self.worker.start([], [], [], weblists.seed_defaults())
+            return True
         last = datetime.now(timezone.utc).year
         first = catalogue.FIRST_YEAR if scope == "all" else last - 1
         years = list(range(first, last + 1))
         topics = list(catalogue.TOPICS) if scope == "all" else []
-        self.worker.start(list(catalogue.SETS), years, topics)
+        webs = weblists.seed_defaults() if scope == "all" else []
+        self.worker.start(list(catalogue.SETS), years, topics, webs)
         return True
 
 

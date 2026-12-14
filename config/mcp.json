@@ -3175,6 +3175,32 @@
       "title": "Delete a view, for many at once"
     },
     {
+      "adminOnly": true,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Remove a web list (admin)"
+      },
+      "description": "Forget an imported list and take its films out of Discover (films other lists or Wikipedia also name stay). Titles already added to the library are not touched.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "list_id": {
+            "description": "A list's id, from GET /api/discover/lists.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "list_id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_web_list",
+      "route": "POST /api/discover/lists/{list_id}/delete",
+      "title": "Remove a web list (admin)"
+    },
+    {
       "adminOnly": false,
       "annotations": {
         "destructiveHint": false,
@@ -3218,6 +3244,29 @@
       "name": "discover_add",
       "route": "POST /api/discover/add",
       "title": "Add a Discover film"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Where a RetroFlix film plays from"
+      },
+      "description": "The archive.org video file and page behind a RetroFlix film page, read once and remembered.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "A RetroFlix film page (https://retroflix.org/watch/...).",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "discover_direct_link",
+      "route": "GET /api/discover/direct",
+      "title": "Where a RetroFlix film plays from"
     },
     {
       "adminOnly": false,
@@ -3657,6 +3706,36 @@
       "title": "Read an import"
     },
     {
+      "adminOnly": true,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Import a web list (admin)"
+      },
+      "description": "Add a RetroFlix list page and fetch every page of it in the background, then merge its films into the Discover catalogue. A list already imported is fetched again.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "A name for it; the page's own heading when left out.",
+            "type": "string"
+          },
+          "url": {
+            "description": "A RetroFlix list page, such as https://retroflix.org/genre/romance/.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "import_web_list",
+      "route": "POST /api/discover/lists",
+      "title": "Import a web list (admin)"
+    },
+    {
       "adminOnly": false,
       "annotations": {
         "destructiveHint": false,
@@ -3932,6 +4011,24 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Imported web lists"
+      },
+      "description": "The film lists imported from other sites (RetroFlix genre, year and collection pages). Each is a Discover topic: GET /api/discover?topic=<id>.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_web_lists",
+      "route": "GET /api/discover/lists",
+      "title": "Imported web lists"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Look titles up"
       },
       "description": "Identify names, names and years, or links with the configured providers, and say whether the library already has each. Writes nothing. Counts against the per-person lookup allowance (providers.lookups_per_minute); 503 lookups_off while the network is off.",
@@ -4189,6 +4286,32 @@
       "name": "move_suggestion",
       "route": "POST /api/suggestions/{list_id}/move",
       "title": "Move a suggestion"
+    },
+    {
+      "adminOnly": true,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Fetch a web list again (admin)"
+      },
+      "description": "Fetch every page of an imported list again, in the background.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "list_id": {
+            "description": "A list's id, from GET /api/discover/lists.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "list_id"
+        ],
+        "type": "object"
+      },
+      "name": "refresh_web_list",
+      "route": "POST /api/discover/lists/{list_id}/refresh",
+      "title": "Fetch a web list again (admin)"
     },
     {
       "adminOnly": false,

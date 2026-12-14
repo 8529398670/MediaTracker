@@ -146,7 +146,13 @@ const CardMenu = {
       return Dom.el( "a" , {
         class: "dropdown-item" , children: children,
         attrs: { href: href , target: Vocab.target( href ) , rel: "noopener noreferrer" , role: "menuitem" },
-        on: { click: () => this.close() },
+        on: { click: ( event ) => {
+          this.close();
+          if ( id === "direct" && !row.t.direct_url ) {
+            event.preventDefault();
+            Vocab.openDirect( row.t );
+          }
+        } },
       } );
     }
     const attrs = { type: "button" , role: "menuitem" };

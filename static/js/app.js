@@ -348,6 +348,7 @@ const App = {
       DupesScreen.init( me );
       PortingScreen.init( me );
       await DiscoverScreen.init( me );
+      WebListsScreen.init( me );
       await TypesScreen.init( me );
       JobsScreen.init( me );
       PlaylistsScreen.init( me );

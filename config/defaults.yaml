@@ -278,6 +278,7 @@ images:
     - m.media-amazon.com
     - ia.media-imdb.com
     - images.justwatch.com
+    - retroflix.org
 
 # The shared library's limits. Read when the server starts. [restart]
 library:

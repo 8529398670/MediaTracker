@@ -10960,6 +10960,75 @@
         ]
       }
     },
+    "/api/discover/direct": {
+      "get": {
+        "description": "The archive.org video file and page behind a RetroFlix film page, read once and remembered.",
+        "operationId": "get_api_discover_direct",
+        "parameters": [
+          {
+            "description": "A RetroFlix film page (https://retroflix.org/watch/...).",
+            "in": "query",
+            "name": "url",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "file": {
+                      "description": "The video file on archive.org, or empty.",
+                      "type": "string"
+                    },
+                    "item": {
+                      "description": "The film's archive.org page, or empty.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file",
+                    "item"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Where a RetroFlix film plays from",
+        "tags": [
+          "Discover"
+        ]
+      }
+    },
     "/api/discover/facts": {
       "get": {
         "description": "Plot, cast and poster for up to 60 catalogue films, by article name (a film's url ends in it), keyed by article.",
@@ -11010,6 +11079,355 @@
         "tags": [
           "Discover"
         ]
+      }
+    },
+    "/api/discover/lists": {
+      "get": {
+        "description": "The film lists imported from other sites (RetroFlix genre, year and collection pages). Each is a Discover topic: GET /api/discover?topic=<id>.",
+        "operationId": "get_api_discover_lists",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "harvest": {
+                      "description": "The catalogue job: running, done, total, current, note.",
+                      "type": "object"
+                    },
+                    "lists": {
+                      "description": "Each imported list: id (its topic id), url, label, films, pages, addedAt, fetchedAt.",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "started": {
+                      "description": "Whether this call started a download (false while the catalogue job was already busy).",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "harvest",
+                    "lists"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Imported web lists",
+        "tags": [
+          "Discover"
+        ]
+      },
+      "post": {
+        "description": "Add a RetroFlix list page and fetch every page of it in the background, then merge its films into the Discover catalogue. A list already imported is fetched again.",
+        "operationId": "post_api_discover_lists",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "label": {
+                    "description": "A name for it; the page's own heading when left out.",
+                    "type": "string"
+                  },
+                  "url": {
+                    "description": "A RetroFlix list page, such as https://retroflix.org/genre/romance/.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "harvest": {
+                      "description": "The catalogue job: running, done, total, current, note.",
+                      "type": "object"
+                    },
+                    "lists": {
+                      "description": "Each imported list: id (its topic id), url, label, films, pages, addedAt, fetchedAt.",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "started": {
+                      "description": "Whether this call started a download (false while the catalogue job was already busy).",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "harvest",
+                    "lists"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Import a web list",
+        "tags": [
+          "Discover"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/discover/lists/{list_id}/delete": {
+      "post": {
+        "description": "Forget an imported list and take its films out of Discover (films other lists or Wikipedia also name stay). Titles already added to the library are not touched.",
+        "operationId": "post_api_discover_lists_list_id_delete",
+        "parameters": [
+          {
+            "description": "A list's id, from GET /api/discover/lists.",
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "harvest": {
+                      "description": "The catalogue job: running, done, total, current, note.",
+                      "type": "object"
+                    },
+                    "lists": {
+                      "description": "Each imported list: id (its topic id), url, label, films, pages, addedAt, fetchedAt.",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "started": {
+                      "description": "Whether this call started a download (false while the catalogue job was already busy).",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "harvest",
+                    "lists"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Remove a web list",
+        "tags": [
+          "Discover"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/discover/lists/{list_id}/refresh": {
+      "post": {
+        "description": "Fetch every page of an imported list again, in the background.",
+        "operationId": "post_api_discover_lists_list_id_refresh",
+        "parameters": [
+          {
+            "description": "A list's id, from GET /api/discover/lists.",
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "harvest": {
+                      "description": "The catalogue job: running, done, total, current, note.",
+                      "type": "object"
+                    },
+                    "lists": {
+                      "description": "Each imported list: id (its topic id), url, label, films, pages, addedAt, fetchedAt.",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "started": {
+                      "description": "Whether this call started a download (false while the catalogue job was already busy).",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "harvest",
+                    "lists"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Fetch a web list again",
+        "tags": [
+          "Discover"
+        ],
+        "x-required-role": "admin"
       }
     },
     "/api/discover/meta": {

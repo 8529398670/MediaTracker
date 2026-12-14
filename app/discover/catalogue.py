@@ -123,12 +123,20 @@ TOPICS = {
 }
 
 
+def all_topics() -> dict[str, dict]:
+    """The Wikipedia topic articles, then the lists imported from other sites
+    (app/discover/weblists.py)."""
+    from app.discover import weblists
+
+    return {**TOPICS, **weblists.topics()}
+
+
 def source_catalogue() -> dict:
     """What can be harvested, for the front end to offer."""
     return {
         "sets": [{"id": key, **{k: v for k, v in value.items() if k != "page"}}
                  for key, value in SETS.items()],
-        "topics": [{"id": key, **value} for key, value in TOPICS.items()],
+        "topics": [{"id": key, **value} for key, value in all_topics().items()],
         "firstYear": FIRST_YEAR,
         "lastYear": LAST_YEAR,
     }
@@ -624,7 +632,8 @@ def _row_genres(row: dict, origin: dict) -> list[str]:
 
 def _blend(into: dict, row: dict, origin: dict) -> None:
     """Fold one page's row into the film it is about."""
-    for field in ("director", "studio", "genreText", "gross", "award", "notes"):
+    for field in ("director", "studio", "genreText", "gross", "award", "notes",
+                  "watch", "cover", "series"):
         if row.get(field) and not into.get(field):
             into[field] = row[field]
     if row.get("year") and not into.get("year"):
@@ -691,19 +700,27 @@ def _shard(year: object) -> Path:
 # dictionary of topic articles, and rebinding it to 5 took `/api/lists` out
 # entirely — the catalogue call that draws the tabs and the collect sheet.
 R_KEY, R_YEAR, R_SCORE, R_HAY, R_GENRES, R_TOPICS, R_FLAGS, R_CAST = range(8)
-BOXOFFICE, AWARDED = 1, 2
+BOXOFFICE, AWARDED, ISOLATED = 1, 2, 4
 
 # The shape of a lean row. A catalogue written by an older build is merged
 # again on the next read rather than migrated: the merge takes seconds and
 # reads only what is already on disk, so re-deriving is simpler and safer
 # than patching rows in place. Raise it whenever app/media/genres.py changes
 # what a film's genres are.
-LEAN_SHAPE = 3
+LEAN_SHAPE = 4
 
 
-def _lean(film: dict) -> list:
+def _lean(film: dict, isolated: set | frozenset = frozenset(),
+          web: set | frozenset = frozenset()) -> list:
     signals = film.get("signals") or {}
     flags = 0
+    # On a list kept apart (cartoons, shorts) and known from no Wikipedia page:
+    # shown only when one of those lists is the topic chosen. A cartoon that a
+    # RetroFlix genre list also carries is still a cartoon.
+    stamps = [stamp[6:] if stamp.startswith("topic:") else "" for stamp in film.get("from") or []]
+    if isolated and any(stamp in isolated for stamp in stamps) and all(
+            stamp in web for stamp in stamps):
+        flags |= ISOLATED
     if signals.get("weeks") or signals.get("rank"):
         flags |= BOXOFFICE
     if signals.get("award"):
@@ -713,7 +730,7 @@ def _lean(film: dict) -> list:
     found = terms(film.get("genres") or [])
     hay = fold(" ".join([
         film.get("title", ""), film.get("director", ""), film.get("studio", ""),
-        film.get("genreText", ""), " ".join(film.get("cast") or []),
+        film.get("series", ""), film.get("genreText", ""), " ".join(film.get("cast") or []),
         " ".join(found),
     ]))
     return [film["key"], film.get("year"), film.get("score", 0), hay,
@@ -769,6 +786,9 @@ def rebuild() -> dict:
     counts: dict[str, int] = {}
     lean: list[list] = []
     keep = set()
+    from app.discover import weblists
+    isolated = weblists.isolated_ids()
+    web = {item["id"] for item in weblists.load()}
 
     for path in sorted(spool.glob("*.jsonl")):
         stem = path.stem
@@ -778,7 +798,7 @@ def rebuild() -> dict:
                                    "films": films})
         keep.add(_shard(year).name)
         counts[stem] = len(films)
-        lean.extend(_lean(film) for film in films)
+        lean.extend(_lean(film, isolated, web) for film in films)
         path.unlink(missing_ok=True)
 
     # A page deleted from the archive must not leave its year behind.
@@ -800,31 +820,42 @@ def rebuild() -> dict:
 
 def _merge_year(path: Path, year: object) -> list[dict]:
     """One year's spooled rows, folded into one record per film."""
-    bucket: dict[str, dict] = {}
+    parcels = []
     with open(path, encoding="utf-8") as handle:
         for line in handle:
             line = line.strip()
             if not line:
                 continue
             try:
-                parcel = json.loads(line)
+                parcels.append(json.loads(line))
             except ValueError:
                 continue
-            row, origin = parcel["row"], parcel["origin"]
-            key = key_of(row)
-            film = bucket.get(key)
-            if film is None:
-                article = row.get("article") or ""
-                film = bucket[key] = {
-                    "key": key, "article": article,
-                    "title": row.get("title") or "", "year": year,
-                    "url": (ARTICLE + urllib.parse.quote(
-                        article.replace(" ", "_"))) if article else "",
-                    "director": "", "cast": [], "genres": [], "genreText": "",
-                    "studio": "", "gross": "", "award": "", "notes": "",
-                    "signals": {}, "from": [],
-                }
-            _blend(film, row, origin)
+    # Rows with a Wikipedia article first, so a row with none (an unlinked
+    # title, or a film from an imported web list) joins the article's film of
+    # the same name and year rather than standing beside it as a twin.
+    parcels.sort(key=lambda parcel: not (parcel["row"].get("article") or ""))
+    bucket: dict[str, dict] = {}
+    by_name: dict[str, str] = {}
+    for parcel in parcels:
+        row, origin = parcel["row"], parcel["origin"]
+        key = key_of(row)
+        if key.startswith("t:") and key not in bucket:
+            key = by_name.get(fold(row.get("title") or ""), key)
+        film = bucket.get(key)
+        if film is None:
+            article = row.get("article") or ""
+            film = bucket[key] = {
+                "key": key, "article": article,
+                "title": row.get("title") or "", "year": year,
+                "url": (ARTICLE + urllib.parse.quote(
+                    article.replace(" ", "_"))) if article else "",
+                "director": "", "cast": [], "genres": [], "genreText": "",
+                "studio": "", "gross": "", "award": "", "notes": "",
+                "signals": {}, "from": [], "watch": "", "cover": "",
+            }
+            if key.startswith("w:"):
+                by_name.setdefault(fold(film["title"]), key)
+        _blend(film, row, origin)
 
     films = list(bucket.values())
     for film in films:
@@ -1233,6 +1264,8 @@ def query(year_from: int = 0, year_to: int = 0, text: str = "",
         if hide_owned and row[R_KEY] in owned:
             continue
         if topic and topic not in row[R_TOPICS]:
+            continue
+        if not topic and row[R_FLAGS] & ISOLATED:
             continue
         if only == "boxoffice" and not row[R_FLAGS] & BOXOFFICE:
             continue
@@ -1839,7 +1872,8 @@ class Harvester:
                 "coverage": coverage(),
             }
 
-    def start(self, sets: list[str], years: list[int], topics: list[str]) -> dict:
+    def start(self, sets: list[str], years: list[int], topics: list[str],
+              webs: list[str] = ()) -> dict:
         with self.lock:
             if self.running:
                 return self.status()
@@ -1848,6 +1882,9 @@ class Harvester:
                 return self.status()
             jobs = [(s, y, "") for y in years for s in sets if s in PARSERS]
             jobs += [("topic", 0, t) for t in topics if t in TOPICS]
+            from app.discover import weblists
+            web_ids = {entry["id"] for entry in weblists.load()}
+            jobs += [("web", 0, w) for w in webs if w in web_ids]
             self.reset()
             if not jobs:
                 self.note = "nothing to fetch"
@@ -1868,6 +1905,10 @@ class Harvester:
             self.note = "stopping…"
         return self.status()
 
+    def _progress(self, note: str) -> None:
+        with self.lock:
+            self.current = note
+
     def _work(self, jobs: list[tuple]) -> None:
         log(f"lists: harvesting {len(jobs)} pages")
         try:
@@ -1875,12 +1916,18 @@ class Harvester:
                 with self.lock:
                     if self.stopping:
                         break
-                    self.current = (TOPICS[topic]["label"] if topic
+                    self.current = (all_topics().get(topic, {}).get("label", topic) if topic
                                     else SETS[set_id]["page"].format(year=year))
                 rows: list[dict] = []
                 try:
-                    rows = (harvest_topic(topic) if topic
-                            else harvest(set_id, year))
+                    if set_id == "web":
+                        from app.discover import weblists
+                        rows = weblists.fetch_list(
+                            topic, should_stop=lambda: self.stopping,
+                            progress=self._progress)
+                    else:
+                        rows = (harvest_topic(topic) if topic
+                                else harvest(set_id, year))
                 except Exception as exc:            # one bad page, not the pass
                     log(f"lists: {self.current!r} failed:"
                         f" {type(exc).__name__}: {exc}")

@@ -51,6 +51,10 @@ const Vocab = {
     appletv: { kind: "link" , icon: "apple" },
     justwatch: { kind: "link" , icon: "display" },
     trailer: { kind: "link" , icon: "youtube" },
+    // Free films from an imported RetroFlix list: its page, and the
+    // archive.org video it plays (looked up on the first click).
+    watch: { kind: "link" , icon: "film" },
+    direct: { kind: "link" , icon: "play-btn" },
     edit: { kind: "action" , icon: "pencil-square" },
     playlist: { kind: "action" , icon: "collection-play" , tone: "primary" },
     suggest: { kind: "action" , icon: "lightbulb" , tone: "warning" },
@@ -62,7 +66,11 @@ const Vocab = {
 
   // Every link a card can carry on its face, in the order Account lists
   // the ones not chosen.
-  LINK_BUTTONS: [ "appletv" , "trailer" , "imdb" , "parents" , "plot" , "wiki" , "justwatch" ],
+  LINK_BUTTONS: [ "appletv" , "trailer" , "imdb" , "parents" , "plot" , "wiki" , "justwatch" , "watch" , "direct" ],
+
+  // Drawn on a card's face whenever the title has somewhere to watch it free,
+  // whether or not they were chosen for the face.
+  FREE_BUTTONS: [ "watch" , "direct" ],
 
   // On the face of every card, after Watched (which sits on the poster's
   // corner in the grid), unless the person chose others (Account, Prefs
@@ -87,8 +95,8 @@ const Vocab = {
 
   // The details buttons offered per screen in the customizer.
   SCREEN_BUTTONS: {
-    library: [ "watched" , "playlist" , "suggest" , "watching" , "drop" , "love" , "rate" , "parents" , "plot" , "wiki" , "justwatch" , "edit" ],
-    discover: [ "add" , "seen" , "skip" , "suggest" , "parents" , "plot" , "wiki" , "justwatch" , "edit" ],
+    library: [ "watched" , "playlist" , "suggest" , "watching" , "drop" , "love" , "rate" , "parents" , "plot" , "wiki" , "justwatch" , "watch" , "direct" , "edit" ],
+    discover: [ "add" , "seen" , "skip" , "suggest" , "parents" , "plot" , "wiki" , "justwatch" , "watch" , "direct" , "edit" ],
   },
 
   DEFAULT_CARD: {
@@ -124,6 +132,8 @@ const Vocab = {
       case "appletv": return this.appleTv( "https://tv.apple.com/us/" + ( title.apple_tv || "search?term=" + encodeURIComponent( title.title ) ) );
       case "justwatch": return "https://www.justwatch.com/us/search?q=" + encodeURIComponent( title.title );
       case "trailer": return "https://www.youtube.com/results?search_query=" + q + "+trailer";
+      case "watch": return this.watchUrl( title );
+      case "direct": return title.direct_url || this.watchUrl( title );
       default: return "";
     }
   },
@@ -141,6 +151,38 @@ const Vocab = {
     return url.replace( /^https:\/\// , "com.apple.tv://" );
   },
 
+  // The title's RetroFlix page: from Discover's imported lists, or the link
+  // Add kept on a library title.
+  watchUrl( title ) {
+    if ( title.watch_url ) return title.watch_url;
+    const link = ( title.links || [] ).find( ( entry ) => /^https:\/\/(www\.)?retroflix\.org\/watch\//.test( entry.url || "" ) );
+    return link ? link.url : "";
+  },
+
+  // Direct: the archive.org video behind a RetroFlix page. The server reads it
+  // from the page the first time; the tab opens at once (a tab opened after
+  // a wait is blocked as a pop-up) and goes there when the answer comes, or
+  // to the RetroFlix page if there is none.
+  async openDirect( title ) {
+    const page = this.watchUrl( title );
+    if ( !page ) return;
+    const tab = window.open( "" , "_blank" );
+    let target = page;
+    try {
+      const link = await Api.request( "/api/discover/direct?url=" + encodeURIComponent( page ) );
+      target = link.file || link.item || page;
+      title.direct_url = target;
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+    }
+    if ( tab ) {
+      tab.opener = null;
+      tab.location.href = target;
+    } else {
+      window.location.href = target;
+    }
+  },
+
   // A new tab for a web page; none for an app's own scheme, which would
   // otherwise leave an empty tab behind.
   target( href ) {
@@ -153,6 +195,7 @@ const Vocab = {
       case "imdb": case "parents": case "plot": return Boolean( title.imdb_id );
       case "wiki": return Boolean( title.wiki_url );
       case "appletv": return Boolean( title.apple_tv );
+      case "watch": case "direct": return Boolean( this.watchUrl( title ) );
       default: return false;
     }
   },
