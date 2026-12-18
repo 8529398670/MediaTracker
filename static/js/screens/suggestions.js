@@ -180,6 +180,16 @@ const SuggestionsScreen = {
   orders: null,
   shown: [],
 
+  // A suggestion's face always offers Just Watch (where to stream it), right
+  // after IMDb, on top of the links chosen for every card.
+  faceLinks() {
+    const links = Vocab.mainButtons();
+    if ( links.indexOf( "justwatch" ) >= 0 ) return links;
+    const at = links.indexOf( "imdb" );
+    links.splice( at < 0 ? links.length : at + 1 , 0 , "justwatch" );
+    return links;
+  },
+
   cardSettings( discover ) {
     const card = Object.assign( {} , Prefs.card( discover ? "discover" : "library" ) );
     card.layout = Prefs.card( "library" ).layout === "compact" ? "compact" : "list";
@@ -215,7 +225,7 @@ const SuggestionsScreen = {
     Dom.text( Dom.get( "suggestion-count" ) , this.countText( entry.items.length ) );
     Dom.show( Dom.get( "suggestion-empty" ) , entry.items.length === 0 );
 
-    const look = JSON.stringify( [ this.cardSettings( false ) , this.cardSettings( true ) ] ) + Prefs.ui( "appletv_app" , true ) + Vocab.mainButtons().join( "," ) + inOrder;
+    const look = JSON.stringify( [ this.cardSettings( false ) , this.cardSettings( true ) ] ) + Prefs.ui( "appletv_app" , true ) + this.faceLinks().join( "," ) + inOrder;
     if ( this.rowsFor !== entry.id + look ) {
       Dom.clear( box );
       this.rows.clear();
@@ -242,7 +252,7 @@ const SuggestionsScreen = {
       const same = cached.stamp && stamp && cached.stamp.every( ( part , at ) => part === stamp[ at ] );
       if ( !same ) {
         const fresh = row
-          ? Card.build( row , this.cardSettings( found.discover ) , {} )
+          ? Card.build( row , this.cardSettings( found.discover ) , { faceLinks: this.faceLinks() } )
           : Dom.el( "div" , { class: "card playlist-gone" , children: [ Dom.el( "div" , { class: "card-body small text-body-secondary" , text: I18n.get( "suggestion.gone" ) } ) ] } );
         if ( cached.card ) cached.card.replaceWith( fresh );
         else cached.body.insertBefore( fresh , cached.note );

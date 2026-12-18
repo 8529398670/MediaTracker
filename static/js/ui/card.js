@@ -82,7 +82,7 @@ const Card = {
     // Details, which carries every other button (Vocab.detailsButtons). A
     // Discover film not in the library has no Details, so its More opens a
     // row of its own buttons on the card instead.
-    const faceLinks = Vocab.mainButtons();
+    const faceLinks = ( options && options.faceLinks ) || Vocab.mainButtons();
     const free = Vocab.watchUrl( t ) ? Vocab.FREE_BUTTONS.filter( ( id ) => faceLinks.indexOf( id ) < 0 ) : [];
     const footer = this.buttonRow( "card-footer media-actions" , faceLinks.concat( free ) , row );
     const faceWatch = this.watchButton( row , "media-watch-face" );
@@ -97,7 +97,7 @@ const Card = {
     const toggle = this.makeButton( "expand" , open ? "chevron-up" : "chevron-down" , I18n.get( open ? "card.less" : "card.more" ) , "btn-outline-secondary media-toggle" ,
       { "data-action": "expand" , "aria-expanded": String( open ) , title: I18n.get( open ? "card.less" : "card.more" ) } );
     footer.appendChild( toggle );
-    const main = Vocab.mainButtons();
+    const main = faceLinks;
     const more = card.buttons.filter( ( id ) => main.indexOf( id ) < 0 );
     if ( more.indexOf( "parents" ) < 0 && main.indexOf( "parents" ) < 0 ) more.push( "parents" );
     if ( more.indexOf( "suggest" ) < 0 ) more.push( "suggest" );
